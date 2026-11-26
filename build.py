@@ -35,4 +35,10 @@ install = root / "Mods" / "NextOpeningVisitors"
 install.mkdir(parents=True, exist_ok=True)
 shutil.copy2(out, install / out.name)
 shutil.copy2(project / "manifest.xml", install / "manifest.xml")
+textures_src = project / "Textures"
+textures_dst = install / "Textures"
+if textures_src.exists():
+    if textures_dst.exists():
+        shutil.rmtree(textures_dst)
+    shutil.copytree(textures_src, textures_dst)
 print(f"Built and installed: {install}")

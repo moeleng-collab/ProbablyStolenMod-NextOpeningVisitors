@@ -30,3 +30,12 @@ workshop-images/media-page.png
 # OS metadata
 Thumbs.db
 Desktop.ini
+
+# Game dumps, official tools, and local runtime files
+Assembly-CSharp.dll
+Assembly-CSharp*.dll
+UnityEngine*.dll
+Unity.*.dll
+.port-tools/
+Player.log
+debug.on

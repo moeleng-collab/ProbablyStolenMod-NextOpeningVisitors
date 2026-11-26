@@ -20,7 +20,7 @@ namespace NextOpeningVisitors
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Next Opening Visitors v1.7.0");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.7.1");
         }
 
         public void OnDisable()

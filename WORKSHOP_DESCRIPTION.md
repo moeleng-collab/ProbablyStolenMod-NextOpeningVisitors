@@ -1,4 +1,4 @@
-# Next Opening: Suppliers & Odin
+# Probably Managed / 经营有方
 
 ## 中文介绍
 

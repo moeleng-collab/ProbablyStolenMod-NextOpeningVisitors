@@ -1,6 +1,6 @@
-# Next Opening: Suppliers & Odin
+# Probably Managed / 经营有方
 
-《Probably Stolen》的本地／Steam Workshop Mod。当前代码版本为 **1.7.0**，目标游戏版本为 **0.46D**。
+《Probably Stolen》的本地／Steam Workshop Mod，原项目名为 Next Opening: Suppliers & Odin。当前代码版本为 **1.7.1**，目标游戏版本为 **0.46D**。
 
 ## 当前功能
 

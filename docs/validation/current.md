@@ -1,12 +1,22 @@
 # 当前验证记录
 
-- 代码版本：`1.7.0`
+- 代码版本：`1.7.1`
 - 目标游戏：《Probably Stolen》`0.46D`
-- 自动化执行日期：2026-11-19；用户验收反馈日期：2026-11-20
-- 源码状态：当前工作区 1.7.0，新增“夜猫子”开局特性；已于 2026-11-20 上传既有 Workshop 项目并完成远程文件与描述核验
-- 真实游戏内验收：用户于 2026-11-20 确认本次 1.7.0 测试无问题，按任务上下文记录为“夜猫子”功能验收通过；未提供逐项场景清单，第三方地点组合未单独确认
+- 自动化执行日期：2026-11-21；用户验收反馈日期：2026-11-20
+- 源码状态：当前工作区 1.7.1，模组名称已统一为 `Probably Managed / 经营有方`，内部 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变
+- 真实游戏内验收：用户于 2026-11-20 确认 1.7.0“夜猫子”功能测试无问题；1.7.1 仅更新名称、夜猫子绿色 Item Sprite 和发布资料，实际图标显示仍需重启确认
+- 发布包：规则测试 `PASS: 2790 assertions`，官方扫描 `Refused: False`、`MethodsScanned: 387`、`Capabilities: <none>`、`HardFlags: 0`、`Findings: 0`；发布目录仅含 1.7.1 manifest、DLL 和 `Textures/Items/night_owl_icon.png`，共 3 个文件、269,666 字节。上传结果待确认
 
 本文是当前自动化数字和全局验证状态的唯一记录。功能级覆盖范围与游戏内清单见[总索引](../README.md#功能手册)，不要在本文件复制各功能全文。
+
+## 1.1 夜猫子图标修复（2026-11-20）
+
+- 用户截图显示夜猫子在特性页回退到默认大立绘。原生 `StartingPerkIconLoader.Start()` 会在场景启动时清空并重建 `perkIcons`，仅在 `Register()` 中写入字典会被覆盖。现在保留幂等字典注册，同时对 `StartingPerkIconLoader.GetIcon` 增加仅匹配 `nextopeningvisitors_night_owl` 的 Postfix，每次直接从当前 `LoadedMod.Sprites` 返回专用图标，其他特性不受影响。
+- 2026-11-20 美术审阅后，夜猫子采用 19×19 圆形月亮徽章；18:29 按用户要求将所有不透明像素统一为其他正面特性使用的绿色 RGB(156,219,115)，解决深色图标在特性页过暗的问题。构建与安装图标的 SHA256 均为 `def85af5320d9c18d8ddcff0abbde1b720e84eea10c3be11cc1707f032d29d52`。
+- 18:22 实机截图仍显示默认人物，日志确认根目录资源只加载为 `Texture`，而图标解析读取 `LoadedMod.Sprites`。图标现已移到 `Textures/Items/night_owl_icon.png`，根目录旧文件已移除，安装目录只保留正确的 Item Sprite 路径。
+- 规则回归：`PASS: 2790 assertions`。无警告编译与本地安装成功。官方扫描：`Refused: False`、`MethodsScanned: 387`、`Capabilities: <none>`、`HardFlags: 0`、`Findings: 0`。
+- 构建与安装 DLL 均为 268,288 字节，SHA256 `002cfaa25702fda61174dcec3c809d2227a1192d9fba477efcb5dcc23738fad5`；新版 19×19 图标为 199 字节，构建与安装文件一致。
+- 实际特性页尺寸仍需用户重启后确认；构建和扫描不替代该视觉验收。
 
 ## 1. 证据分层
 
@@ -36,7 +46,7 @@ python Modding/NextOpeningVisitors/run_scan.py
 PASS: 2790 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl and localization rules verified.
 Error: <none>
 Refused: False
-MethodsScanned: 384
+MethodsScanned: 387
 Capabilities: <none>
 HardFlags: 0
 Findings: 0

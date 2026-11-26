@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using UnityEngine;
 
 namespace NextOpeningVisitors
 {
@@ -18,13 +19,69 @@ namespace NextOpeningVisitors
                 NightOwlRules.PerkCost,
                 StartingPerk.StartingPerkType.POSITIVE,
                 () => NightOwlLocalization.Name(CurrentLocale()),
-                () => NightOwlLocalization.Description(CurrentLocale()));
+                () => NightOwlLocalization.Description(CurrentLocale()),
+                iconKey: null);
+            RegisterIcon();
         }
 
         internal static void Unregister()
         {
             _modActive = false;
             ModHelper.RemoveStartingPerks(ModId);
+            StartingPerkIconLoader.perkIcons.Remove(NightOwlRules.PerkId);
+        }
+
+        private static void RegisterIcon()
+        {
+            Sprite? sprite = FindIcon();
+            if (sprite != null)
+            {
+                StartingPerkIconLoader.perkIcons[NightOwlRules.PerkId] = sprite;
+            }
+        }
+
+        private static Sprite? FindIcon()
+        {
+            if (ModLoader.Mods == null)
+            {
+                return null;
+            }
+
+            foreach (LoadedMod mod in ModLoader.Mods)
+            {
+                if (mod?.Manifest == null || mod.Manifest.ID != ModId || mod.Sprites == null)
+                {
+                    continue;
+                }
+
+                if (mod.Sprites.TryGetValue("night_owl_icon", out Sprite sprite) && sprite != null)
+                {
+                    return sprite;
+                }
+            }
+
+            return null;
+        }
+
+        // StartingPerkIconLoader.Start clears perkIcons whenever its scene loads.
+        // Resolve our sprite after the native lookup so scene order cannot restore
+        // the oversized default icon.
+        [HarmonyPatch(typeof(StartingPerkIconLoader), nameof(StartingPerkIconLoader.GetIcon))]
+        internal static class PerkIconPatch
+        {
+            private static void Postfix(StartingPerk perk, ref Sprite __result)
+            {
+                if (perk == null || perk.id != NightOwlRules.PerkId)
+                {
+                    return;
+                }
+
+                Sprite? sprite = FindIcon();
+                if (sprite != null)
+                {
+                    __result = sprite;
+                }
+            }
         }
 
         internal static bool IsActive()
