@@ -1,10 +1,56 @@
+using System;
+using System.Collections.Generic;
+
 namespace NextOpeningVisitors
 {
     internal static class FeatureSettings
     {
-        private const string SaveKey = "nextopeningvisitors.feature_settings.v1";
+        internal const string ModId = "nextopeningvisitors";
+        internal const string StockingBudgetAllowanceKey = "stockingBudgetAllowance";
+        private const string LegacySaveKey = "nextopeningvisitors.feature_settings.v1";
+
+        private static readonly (string SectionKey, ModFeature[] Features)[] Groups =
+        {
+            ("ui.groupVisitors", new[]
+            {
+                ModFeature.VisitorPriority,
+                ModFeature.PhoneCooldownReset,
+                ModFeature.AutomaticEvidenceCleanup
+            }),
+            ("ui.groupForecasts", new[]
+            {
+                ModFeature.TradeForecast,
+                ModFeature.NightForecast,
+                ModFeature.CustomerDemandHighlight,
+                ModFeature.SecurityInspectionHighlight,
+                ModFeature.GunsmithHighlight
+            }),
+            ("ui.groupAppraisal", new[]
+            {
+                ModFeature.AutomaticAppraisalValue,
+                ModFeature.AppraisalDetails,
+                ModFeature.BerryQualityMarker,
+                ModFeature.MagnifierAugDetection,
+                ModFeature.ArrivalIdentityAlert
+            }),
+            ("ui.groupItems", new[]
+            {
+                ModFeature.AmmoManufacturing
+            }),
+            ("ui.groupTrade", new[]
+            {
+                ModFeature.OneClickStocking,
+                ModFeature.TradeProfitRow
+            })
+        };
+
         private static FeatureSettingsState _state = new FeatureSettingsState();
+        private static readonly Dictionary<ModFeature, ConfigEntry<bool>> _entries =
+            new Dictionary<ModFeature, ConfigEntry<bool>>();
+        private static ConfigEntry<string>? _stockingAllowanceEntry;
         private static bool _active;
+        private static bool _configRegistered;
+        private static bool _applying;
 
         internal static bool IsEnabled(ModFeature feature)
         {
@@ -16,40 +62,131 @@ namespace NextOpeningVisitors
             _active = active;
         }
 
+
+        // Official LocHelper.ResolveStartupLocale() reads the saved ES3 locale
+        // only. Do not call GetCurrentLocaleCode() during mod init: that reads
+        // LocalizationSettings.SelectedLocale before InitializationOperation
+        // finishes and breaks official language loading.
+        private static string SafeLocaleCode()
+        {
+            return LocHelper.ResolveStartupLocale();
+        }
+
+        internal static void RegisterConfig()
+        {
+            if (_configRegistered)
+            {
+                SyncStateFromConfig();
+                return;
+            }
+
+            ModConfig config = ModHelper.GetConfig(ModId);
+            // Do not call LocHelper.GetCurrentLocaleCode() here: it reads
+            // LocalizationSettings.SelectedLocale before the official
+            // InitializationOperation finishes and poisons language loading.
+            string locale = LocHelper.ResolveStartupLocale();
+            foreach ((string sectionKey, ModFeature[] features) in Groups)
+            {
+                string section = FeatureSettingsLocalization.Get(sectionKey, locale);
+                foreach (ModFeature feature in features)
+                {
+                    ModFeature captured = feature;
+                    ConfigEntry<bool> entry = config.Define(
+                        GlobalFeatureSettings.Key(captured),
+                        defaultValue: true,
+                        section,
+                        () => FeatureCatalog.Label(captured, SafeLocaleCode()));
+                    _entries[captured] = entry;
+                    _state.Set(captured, entry.Value);
+                    entry.OnChanged += value => OnConfigEntryChanged(captured, value);
+                }
+            }
+
+            RegisterStockingBudgetAllowance(config, locale);
+            _configRegistered = true;
+            ModHook.OnModConfigApplied += HandleModConfigApplied;
+        }
+
+        internal static StockingBudgetAllowance GetStockingBudgetAllowance()
+        {
+            if (_stockingAllowanceEntry != null)
+                return OneClickStockingRules.ParseAllowanceOrDefault(_stockingAllowanceEntry.Value);
+            return StockingBudgetAllowance.AtOrBelowBudget;
+        }
+
         internal static void SetEnabled(ModFeature feature, bool enabled)
         {
             if (!_active) return;
-            _state.Set(feature, enabled);
-            SaveState();
+            _applying = true;
+            try
+            {
+                _state.Set(feature, enabled);
+                if (_entries.TryGetValue(feature, out ConfigEntry<bool>? entry) && entry != null)
+                    entry.Set(enabled);
+            }
+            finally
+            {
+                _applying = false;
+            }
             ApplyFeature(feature);
         }
 
         internal static void SetAll(bool enabled)
         {
             if (!_active) return;
-            _state.SetAll(enabled);
-            SaveState();
+            _applying = true;
+            try
+            {
+                _state.SetAll(enabled);
+                foreach (KeyValuePair<ModFeature, ConfigEntry<bool>> pair in _entries)
+                    pair.Value.Set(enabled);
+            }
+            finally
+            {
+                _applying = false;
+            }
             ApplyAll();
         }
 
-        internal static void LoadState()
+        internal static void IgnoreLegacySaveData()
         {
-            _state = new FeatureSettingsState();
-            PlayerStore? store = PlayerStore.HasInstance ? PlayerStore.Instance : null;
-            if (store == null) return;
-            if (store.ModData().TryGetValue(SaveKey, out string? serialized) &&
-                !FeatureSettingsState.TryDeserialize(serialized, out _state))
+            try
             {
-                _state = new FeatureSettingsState();
+                PlayerStore? store = PlayerStore.HasInstance ? PlayerStore.Instance : null;
+                if (store == null) return;
+                store.ModData().TryGetValue(LegacySaveKey, out _);
+            }
+            catch (Exception exception)
+            {
                 NextOpeningVisitorsMod.Log?.Warning(
-                    "Invalid mod feature settings; all features were restored to their enabled defaults.");
+                    "Ignored leftover per-save feature settings so they cannot affect the global Modding settings. " +
+                    exception.Message);
             }
         }
 
         internal static void ApplyAll()
         {
             foreach (ModFeature feature in FeatureCatalog.All) ApplyFeature(feature);
-            FeatureSettingsUI.SetEnabled(_active);
+        }
+
+        private static void OnConfigEntryChanged(ModFeature feature, bool enabled)
+        {
+            _state.Set(feature, enabled);
+            if (!_active || _applying) return;
+            ApplyFeature(feature);
+        }
+
+        private static void HandleModConfigApplied(string modId)
+        {
+            if (modId != ModId) return;
+            SyncStateFromConfig();
+            if (_active) ApplyAll();
+        }
+
+        private static void SyncStateFromConfig()
+        {
+            foreach (KeyValuePair<ModFeature, ConfigEntry<bool>> pair in _entries)
+                _state.Set(pair.Key, pair.Value.Value);
         }
 
         private static void ApplyFeature(ModFeature feature)
@@ -89,18 +226,48 @@ namespace NextOpeningVisitors
                 case ModFeature.AutomaticEvidenceCleanup:
                     AutoEvidenceCallController.SetEnabled(IsEnabled(feature));
                     break;
+                case ModFeature.AmmoManufacturing:
+                    AmmoManufacturingRules.ApplyRegistration(
+                        IsEnabled(feature),
+                        AmmoItemRegistration.Register,
+                        AmmoItemRegistration.Unregister);
+                    break;
+                case ModFeature.OneClickStocking:
+                case ModFeature.TradeProfitRow:
+                    TradeTabletUI.NotifySettingsChanged();
+                    break;
             }
         }
 
-        private static void SaveState()
+        private static void RegisterStockingBudgetAllowance(ModConfig config, string locale)
         {
-            PlayerStore? store = PlayerStore.HasInstance ? PlayerStore.Instance : null;
-            if (store == null)
-            {
-                NextOpeningVisitorsMod.Log?.Warning("Could not save mod feature settings because the store is unavailable.");
-                return;
-            }
-            store.ModData()[SaveKey] = _state.Serialize();
+            string section = FeatureSettingsLocalization.Get("ui.groupTrade", locale);
+            string[] choices = FeatureSettingsLocalization.StockingCapChoices(locale);
+            string defaultChoice = FeatureSettingsLocalization.StockingCapChoice(
+                StockingBudgetAllowance.AtOrBelowBudget, locale);
+            ConfigEntry<string> entry = config.Define(
+                StockingBudgetAllowanceKey,
+                defaultChoice,
+                section,
+                () => FeatureSettingsLocalization.Get(
+                    FeatureSettingsLocalization.StockingAllowanceLabelKey, SafeLocaleCode()),
+                choices,
+                () => FeatureSettingsLocalization.Get(
+                    FeatureSettingsLocalization.StockingAllowanceTooltipKey, SafeLocaleCode()));
+            _stockingAllowanceEntry = entry;
+
+            StockingBudgetAllowance allowance = OneClickStockingRules.ParseAllowanceOrDefault(entry.Value);
+            string normalized = FeatureSettingsLocalization.StockingCapChoice(allowance, locale);
+            if (!string.Equals(entry.Value, normalized, StringComparison.Ordinal))
+                entry.Set(normalized);
+
+            entry.OnChanged += OnStockingAllowanceChanged;
+        }
+
+        private static void OnStockingAllowanceChanged(string value)
+        {
+            if (!_active || _applying) return;
+            TradeTabletUI.NotifySettingsChanged();
         }
     }
 }

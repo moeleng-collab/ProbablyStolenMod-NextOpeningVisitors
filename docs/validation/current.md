@@ -1,13 +1,101 @@
 # 当前验证记录
 
-- 代码版本：`1.7.1`
+## 2026-11-28 1.7.5 发布
+
+清单、程序集与初始化日志已同步为 1.7.5 / 1.7.5.0 / v1.7.5，目标游戏仍为 0.46D。纳入独立原生右键锁定窗口及实际占格高亮外轮廓。用户于 19:26 在升版前独立窗口构建中实机反馈“没问题了”；升版后的完整游戏内回归未重新执行。
+
+- 升版后规则回归：PASS: 4131 assertions。
+- 官方扫描：Error: none，Refused: False，MethodsScanned: 680，Capabilities: none，HardFlags: 0，Findings: 0。
+- 构建、安装与发布 DLL：367,616 字节，SHA-256 `ae635c359ddaf7ddeb8ad5f603074bdf251dd088526e4d53f9eda573248b4012`，三者逐字节一致。
+- 项目、安装与发布清单：1727 字节，SHA-256 `96085b9b5885a81765b016290fefec18e7e38edf7b07be2fdab2cb4bdd2e7561`，三者逐字节一致。
+- 发布目录：23 个文件、378,549 字节，仅含清单、DLL 与 21 张必需贴图；活源、安装和发布贴图一致。
+- ZIP：`release/NextOpeningVisitors-1.7.5.zip`，142,444 字节，SHA-256 `3fd481b0236679efa7fed9097d2394c363d06ff48b97e9140d38a511172111f9`；完整性通过，23 个条目与发布目录逐字节一致。
+- Workshop：未上传，未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建项目；由用户自行更新既有项目 `3829299781`。详见[1.7.5 发布记录](v1.7.5.md)。
+
+## 2026-11-28 17:27 standalone lock window
+
+17:26:22 日志显示 `The official item context grid was not extended to 9 rows`，因此 17:20 版本在读取槽位之前就已退出，按钮从未创建。现彻底移除网格 Transpiler、槽位读取和落位规则，改为本功能自己的原生单行 `PixelWindow` + `RichTextElement`：初始化时只读取官方窗口引用，官方 `PixelWindow.Show` 后缀把本功能窗口显示在整个官方菜单下方，`PixelWindow.Hide` 后缀同步关闭。官方网格、官方 `childElement` 和全部已有按钮均不修改。点击继续由 `TriggerButton` 前缀处理。
+
+- 规则回归：PASS: 4131 assertions，覆盖独立窗口策略、防重入、对象身份与按官方实测高度计算下方平移。
+- 官方扫描：Error: none，Refused: False，MethodsScanned: 680，Capabilities: none，HardFlags: 0，Findings: 0。
+- 构建 DLL：367,616 字节，SHA-256 `6a48cca49f8f8e9b1df815d555c815db5a41f8b5335e1fa3f89bb700c7469452`。
+- 本地安装：游戏当时未运行，已覆盖 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll`，构建与安装哈希一致。清单仍为 1.7.4 / 0.46D；未更新发布包，未上传 Workshop，未提交或推送 Git。
+- 游戏内验收：未执行。初始化应记录 `standalone window prepared`，右键应记录 `standalone row shown below the official menu` 及实际宽高、激活状态。仍需用户确认像素可见、位置与点击；编译和扫描不证明 UI 正确。
+
+## 2026-11-28 17:20 lock-row append-after-pin
+
+17:19:16 重启后的最新日志仍进入“无安全空位”分支，证明 17:13 的“前七行恰有一个空位便压缩”假设不足以覆盖真实布局。现放弃全部槽位搬移：Transpiler 将物品菜单扩为 1×9，完整读取槽位，按 `nodeButtonPin` 找到固定，只把 `nodeButtonLockStocking` 追加到固定之后第一个 `null` 空槽；已有锁定行则复用。官方和其他 Mod 的按钮均不移动、不拆卸、不销毁，未使用的末尾行由官方布局折叠。失败与成功日志均包含带行号的完整 9 槽快照。
+
+- 规则回归：PASS: 4145 assertions，覆盖普通第 8 行、固定位于第 8 行时使用第 9 行、多个空位、其他 Mod 占位、已有锁定行复用、未命名占用者和完整槽位诊断。
+- 官方扫描：Error: none，Refused: False，MethodsScanned: 679，Capabilities: none，HardFlags: 0，Findings: 0。
+- 构建 DLL：367,616 字节，SHA-256 `3a46e70ba9dcda8f90853fa902fc49c9f931af35287b02ea1227d826d057dd57`。
+- 本地安装：游戏当时未运行，已覆盖 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll`，构建与安装哈希一致。清单仍为 1.7.4 / 0.46D；未更新发布包，未上传 Workshop，未提交或推送 Git。
+- 游戏内验收：未执行。完全重启后应出现 `锁定出售 context row prepared at (0, N)` 日志；需确认「固定」下方实际显示「锁定出售」，并检查反复右键、关闭一键上货后的折叠及官方七行完整性。自动化结果不等于真实 UI 已通过。
+
+## 2026-11-28 17:13 lock-row compact
+
+本次按钮缺失的直接原因由 16:59:55 实机日志确认：`(0, 6)` 为 `nodeButtonUnload`，`(0, 7)` 为 `nodeButtonPin`，前七行中存在更早空位；旧规则只在第 7 行为空时移动第 8 槽占用者，两槽均占用便进入 `LeaveVanilla`，因此没有创建锁定按钮。现改为完整读取 8 槽，在恰有一个更早空位且其余占用者均为官方按钮时，按原顺序前移官方行，再把固定归位到 `(0, 6)`，最后将 `nodeButtonLockStocking` 接到 `(0, 7)`。多个空位、未知占用者或移动失败仍保持锁定行禁用，不拆除、销毁或替换官方网格。
+
+- 规则回归：PASS: 4154 assertions，包含与 16:59 日志一致的错位布局、多个空位、未知／未命名占用者及无空位用例。
+- 官方扫描：Error: none，Refused: False，MethodsScanned: 681，Capabilities: none，HardFlags: 0，Findings: 0。
+- 构建 DLL：369,664 字节，SHA-256 `eb5f63138926b7e8096e695883c8647a38fe52f92078b9c871f31a89b06399e3`。
+- 本地安装：游戏当时未运行，已覆盖 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll`，构建与安装哈希一致。清单仍为 1.7.4 / 0.46D；未更新发布包，未上传 Workshop，未提交或推送 Git。
+- 游戏内验收：未执行。需完全重启游戏后确认官方「固定」在第 7 行、「锁定出售」在其下出现，反复右键不卡，关闭一键上货后锁定行折叠且官方七行完整。编译、扫描和安装不证明真实 UI 已修复。
+
+## 2026-11-28 16:25 lock-row relocate
+
+Playtest 16:25 CST Asia/Shanghai: 固定 restored, 锁定出售 missing. Root cause: OnEventInit postfix skipped the lock row because the 8th slot already held an official button (GameLog 16:24:03). Fix: move that official occupant to empty (0, 6) by rewriting grid slot arrays + SetParent, without Detach/Destroy/replace, then Attach nodeButtonLockStocking at (0, 7). Stay on 1.7.4. Highlights unchanged.
+
+
+- 代码版本：`1.7.5`
 - 目标游戏：《Probably Stolen》`0.46D`
-- 自动化执行日期：2026-11-21；用户验收反馈日期：2026-11-20
-- 源码状态：当前工作区 1.7.1，模组名称已统一为 `Probably Managed / 经营有方`，内部 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变
-- 真实游戏内验收：用户于 2026-11-20 确认 1.7.0“夜猫子”功能测试无问题；1.7.1 仅更新名称、夜猫子绿色 Item Sprite 和发布资料，实际图标显示仍需重启确认
-- 发布包：规则测试 `PASS: 2790 assertions`，官方扫描 `Refused: False`、`MethodsScanned: 387`、`Capabilities: <none>`、`HardFlags: 0`、`Findings: 0`；发布目录仅含 1.7.1 manifest、DLL 和 `Textures/Items/night_owl_icon.png`，共 3 个文件、269,666 字节。上传结果待确认
+- 右键「固定」回归与高亮占格贴合（2026-11-28 CST Asia/Shanghai，未升版本）：锁定出售钩子不再把第 8 槽里的官方按钮（含「固定」）当成锁定行，只识别自建 `nodeButtonLockStocking`；物品高亮改为沿官方 `modifiedShape.Get != 0` 的实际占格画外轮廓，不再使用外接矩形。不新增齿轮开关，清单仍为 1.7.4 / 0.46D。规则测试 PASS: 4139 assertions；官方扫描 Error: none，Refused: False，MethodsScanned: 676，Capabilities: none，HardFlags: 0，Findings: 0。DLL 366,592 字节，SHA-256 `622ea9f2d214615eafc6345f1300a3dcfbccb61ca97ca960f8310154af6beb21`。游戏当时未运行，已覆盖安装到 Mods/NextOpeningVisitors/，构建与安装哈希一致。清单仍为 1.7.4，未打发布包，未上传 Workshop，未提交或推送 Git，未改模组制造机。钩子与 UI 已变，用户需完全退出并重启游戏，而不是只重读存档。游戏内「固定」是否恢复、细长／异形高亮是否贴合，待用户复验。
+- 1.7.4 发布（2026-11-27 17:24 CST（Asia/Shanghai））：把 1.7.3 发布包之后的本地交易柜台改动升为 1.7.4 并打入发布包。纳入「一键上货」与「利润」行、独立齿轮开关、总价值上限、右键锁定出售、不得取走机器内物品、按钮/页脚布局修正，以及右键菜单卡死修复。版本升级后于游戏根目录重新执行规则测试与官方扫描：PASS: 4102 assertions；Error: <none>，Refused: False，MethodsScanned: 653，Capabilities: <none>，HardFlags: 0，Findings: 0。构建 DLL 363,008 字节，SHA-256 `7bb92cf1039a26d7c26e9172fd303c5ed8e9985ba8f2209d4484bdf7de3072bd`。清单 ID 仍为 `nextopeningvisitors`，GameVersions 0.46D，Workshop ID `3829299781` 未改。游戏当时未运行，已覆盖安装到 `Mods/NextOpeningVisitors/`。构建、安装与发布 DLL 均为 363,008 字节，SHA-256 `7bb92cf1039a26d7c26e9172fd303c5ed8e9985ba8f2209d4484bdf7de3072bd`。项目、安装和发布清单均为 1727 字节，SHA-256 `bdb9a6ba6e9096fc8a3510d7991fb8c943a84a9f482fa886ad4997d4c596f256`。详情见[1.7.4 发布记录](v1.7.4.md)。本次未上传 Workshop，未调用 `SubmitItemUpdate` 或 `CreateItem`，未提交或推送 Git，未改模组制造机，未改远程商店介绍。
+- 自动化执行日期：2026-11-27 00:20 CST（Asia/Shanghai，1.7.3 版本升级后复验）；1.7.2 版本升级后复验为 2026-11-26 16:44；此前本地弹药／高亮实现自动化日期同日；1.7.1 发布候选自动化日期为 2026-11-21；用户验收反馈日期：2026-11-20（夜猫子）与 2026-11-26（弹药内容与配件高亮）
+- 后续本地实现（2026-11-27 14:43 CST Asia/Shanghai，未升版本）：按先文档后编码的流程，为「一键上货」和「交易利润栏」各增加独立齿轮开关（`ModFeature.OneClickStocking = 16`、`TradeProfitRow = 17`，默认开启），可开关功能由 14 项增至 16 项。源码已实现；规则测试 PASS: 3855 assertions；`python build.py --no-install` 成功（DLL 339,456 字节，SHA-256 `a812e8efeab11c3fe1ac8ad3d548a0f648ed685228e6fa18656b6aceed4e1a3d`）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 575，Capabilities: <none>，HardFlags: 0，Findings: 0。当时《Probably Stolen》正在运行，故未覆盖安装 `Mods/NextOpeningVisitors/`，未打发布包，未上传 Workshop，未改 Workshop ID，未提交或推送 Git，未改模组制造机。清单版本仍为 1.7.3。齿轮面板、真实收购顾客上货、鉴定/改装隐藏按钮、修饰后的利润与预算、拥挤柜台、与模组制造机同开等游戏内场景均未测试。
+- 上述 14:43 构建的后续安装（2026-11-27 14:46 CST Asia/Shanghai）：用户关闭游戏后，将同一 DLL（339,456 字节，SHA-256 `a812e8efeab11c3fe1ac8ad3d548a0f648ed685228e6fa18656b6aceed4e1a3d`）覆盖安装到 `Mods/NextOpeningVisitors/`，构建与安装哈希一致。清单仍为 1.7.3。
+- 交易平板布局修正（2026-11-27 14:58 CST Asia/Shanghai，未升版本）：用户实机试玩后反馈「一键上货」比出售按钮更窄且按钮组偏左，以及增加利润行后「顾客预算」与议价块下分隔线重叠。已按现有功能修正：显示上货按钮时改用官方批发双按钮坐标（256×42，x=19 与 x=287，成组居中）；隐藏时出售保持官方 x=153 居中。显示利润行时同步上移 `separatorBottom`（448→413）与 footer（466→431，高度 70→105），`bodyBottom` 仍为 397；关闭利润栏时还原官方 432/448/466/70。公式与上货逻辑未改。规则测试 PASS: 3855 assertions；构建并覆盖安装到 Mods/NextOpeningVisitors/（游戏当时未运行；DLL 339,968 字节，SHA-256 `f0d09279c63c63791ea88cad24c2dea03fb4583373e686276a1481cf9a129d38`）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 577，Capabilities: <none>，HardFlags: 0，Findings: 0。构建与安装 DLL、清单哈希一致（清单 SHA-256 `aa50561bdb70d9bf2a77b6b55369b5ffa83f51f103e4c0e89c7e590b25a69f48`，1389 字节，版本仍 1.7.3，GameVersions 0.46D）。未打发布包，未上传 Workshop，未改 Workshop ID，未提交或推送 Git，未改模组制造机。修正后的双按钮居中、三行页脚间距、隐藏上货按钮后出售居中、关闭利润栏后的官方两行布局，以及此前未测的上货/开关场景，仍待游戏内复验。
+- 一键上货总价值上限（2026-11-27 15:10 CST Asia/Shanghai，未升版本）：在现有「一键上货」上增加齿轮可调节项 `stockingBudgetAllowance`（不是第 17 个开关），位于「交易与柜台」，四档为不高于顾客预算（默认）、高于 1%、高于 5%、高于 10%。上限为 `floor(GetBudget() × (1+p/100))`，比较口径仍为上柜后官方总计 Σ `(int)GetNegociatedValue()`；官方不使用预算时不加价值上限。选择/撤回改用该上限。利润公式未改（官方总计 − Σ GetBaseValue）。规则测试 PASS: 4001 assertions；构建并覆盖安装到 Mods/NextOpeningVisitors/（游戏当时未运行；DLL 349,184 字节，SHA-256 `7f0cd114318ed4efdd9b420404774a3e9c1dd3cbd18624ef4d5925e6968c08e0`）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 592，Capabilities: <none>，HardFlags: 0，Findings: 0。构建与安装 DLL、清单哈希一致（清单 SHA-256 `aa50561bdb70d9bf2a77b6b55369b5ffa83f51f103e4c0e89c7e590b25a69f48`，1389 字节，版本仍 1.7.3，GameVersions 0.46D）。未打发布包，未上传 Workshop，未改 Workshop ID，未提交或推送 Git，未改模组制造机。齿轮四档下拉、高于预算后的原版确认框、隐藏上货按钮后出售居中、三行页脚及上货逻辑的游戏内复验仍待进行。
+- 利润公式修正（2026-11-27 15:52 CST Asia/Shanghai，未升版本）：按用户反馈，已购买物品的利润成本改为官方 `BOUGHT_PRICE_TAG` 实付（可低于或高于 `GetBaseValue()`）；自制及官方未记录买入价的物品仍用 `GetBaseValue()`。售价侧仍为官方总计。规则测试 PASS: 4015 assertions；`python build.py --no-install` 成功（DLL 350,720 字节，SHA-256 `de86e45f3e45989fd727969c768317a9fbbc87e5aeca5a0fbef77d757a69553f`）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 599，Capabilities: <none>，HardFlags: 0，Findings: 0。当时《Probably Stolen》正在运行（PID 20692），故未覆盖安装 `Mods/NextOpeningVisitors/`（Mods 仍为 15:10 的上限构建，349,184 字节，SHA-256 `7f0cd114318ed4efdd9b420404774a3e9c1dd3cbd18624ef4d5925e6968c08e0`）。清单版本仍为 1.7.3，GameVersions 0.46D。未打发布包，未上传 Workshop，未提交或推送 Git，未改模组制造机。安装后需复验：廉价买入再出售、自制/无买入价物品、以及布局与上限未回归。
+- 买空瓶再自灌的混合成本（2026-11-27 16:14 CST Asia/Shanghai，未升版本）：按用户 16:08 锁定，空瓶按买入价、自灌的水按官方基础价值。官方模型为同一件 `GameItem` 上的液体标签，不是子物。成本 = `BOUGHT_PRICE_TAG` 实付 + `max(0, GetBaseValue() - WaterHelper.GetContainerPrice())`，且仅当判定该实付是空容器买入时才加水基价（实付 ≤ 官方空瓶基础，或严格更接近空瓶基础而不是当前灌满基础；距离相等则视为买的是已灌装容器，只用实付）。截图同类：实付 9、空瓶基础 9、灌满基础 89，水基价 80，成本 9+80=89；若官方总计/预估为 214，利润为 125。买的是已灌装瓶则只用实付。规则测试 PASS: 4026 assertions；`python build.py` 编译成功，但默认安装因游戏占用 DLL 失败（WinError 1224），官方扫描 Error: <none>，Refused: False，MethodsScanned: 602，Capabilities: <none>，HardFlags: 0，Findings: 0。构建产物在 `Modding/NextOpeningVisitors/build/NextOpeningVisitors.dll`（351,232 字节，SHA-256 `8db8d59dc1d48c245bd5d852e539bee2ded2fe84e05f7aa6e102932e61c4cb29`）。当时《Probably Stolen》正在运行（PID 20692，约 15:42 启动），故未覆盖安装 `Mods/NextOpeningVisitors/`（Mods 仍为 15:10 的上限构建，349,184 字节，SHA-256 `7f0cd114318ed4efdd9b420404774a3e9c1dd3cbd18624ef4d5925e6968c08e0`）。15:52 尚未含本条的 DLL（350,720 字节，`de86e45f3e45989fd727969c768317a9fbbc87e5aeca5a0fbef77d757a69553f`）不得再安装。清单仍为 1.7.3，GameVersions 0.46D，SHA-256 `aa50561bdb70d9bf2a77b6b55369b5ffa83f51f103e4c0e89c7e590b25a69f48`，1389 字节。未打发布包，未上传 Workshop，未提交或推送 Git，未改模组制造机。关闭游戏后应安装 16:14 这份 DLL，并复验：买 9 再自灌满的瓶装水（大）成本应为 89（不是 9，也不是忽略瓶子的 80）；空瓶买得更便宜时成本应低于 89；未灌空瓶只用实付；买的是已灌装瓶只用实付；以及此前的廉价买入、自制/无买入价、布局与上限未回归。
+- 锁定出售（一键上货附加，2026-11-27 16:40 CST Asia/Shanghai，未升版本）：按用户 16:27 / 16:31 口径，在官方右键菜单增加「锁定出售／解锁出售」，按 `GameItem.identifier` 排除后续一键上货。不新增齿轮开关或 `FeatureCatalog` id（仍为 16 项），只跟现有 `OneClickStocking`。关闭上货时菜单不加该行、也不排除。名单用官方 `ModHelper.SetModData("nextopeningvisitors", "lock_for_sale.types", …)` 写入 `PlayerStore.modData`，随当前存档保存。规则测试 PASS: 4073 assertions；`python build.py --no-install` 成功（DLL 360,448 字节，SHA-256 `5297acfa3bacc07dd648c328cbb76675eb8be43eb04ea2afcd15c8d43684aaca`）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 638，Capabilities: <none>，HardFlags: 0，Findings: 0。当时《Probably Stolen》仍在运行（PID 20692），故未覆盖安装 `Mods/NextOpeningVisitors/`（Mods 仍为 15:10 的上限构建，349,184 字节，SHA-256 `7f0cd114318ed4efdd9b420404774a3e9c1dd3cbd18624ef4d5925e6968c08e0`）。本构建同时包含 16:14 的混合利润公式与本附加能力；15:52 与 16:14 的旧 DLL 都不要再安装。清单仍为 1.7.3，GameVersions 0.46D，SHA-256 `aa50561bdb70d9bf2a77b6b55369b5ffa83f51f103e4c0e89c7e590b25a69f48`，1389 字节。未打发布包，未上传 Workshop，未提交或推送 Git，未改模组制造机。关闭游戏后安装本 DLL，并复验：右键锁定/解锁某一种类、一键上货跳过该种类、仍可手摆并原版出售、关闭一键上货后面菜单恢复原版七行；以及此前未安装因而仍待复验的利润（含买 9 再自灌的瓶装水（大）成本 89）、布局与上限。
+- 锁定出售右键卡死修复（2026-11-27 16:52 CST Asia/Shanghai，未升版本）：用户实机反馈 16:40 构建右键物品后游戏卡住，回主菜单再读档后官方右键选项也不再出现。根因是 hook 拆掉并 `Destroy` 了官方 `GridPixelElement(1, 7)`，随后每帧 `InputActionManager.Update` 空引用（GameLog 16:43:36 起约 2660 条 `NullReferenceException`，栈顶 `Update_Patch3`）。已改为 Transpiler 把官方物品菜单网格扩成 1×8，第 8 行隐藏时高度为 0；不再替换或销毁官方网格。规则测试 PASS: 4082 assertions；官方扫描 Error: <none>，Refused: False，MethodsScanned: 647，Capabilities: <none>，HardFlags: 0，Findings: 0。游戏已关闭，已覆盖安装 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll`（361,472 字节，SHA-256 `0abd304100c6c9094c915b7db45370e87ddee1f914d201126e5b35d3c7a72926`，与构建哈希一致）。清单仍为 1.7.3 / 0.46D。请复验：右键必须出现官方选项加「锁定出售／解锁出售」、反复右键不卡、主菜单再读档后菜单完整、锁定仍排除一键上货、关闭上货恢复七行、利润/布局/上限不变。
+- 一键上货不得取走机器内物品（2026-11-27 17:01 CST Asia/Shanghai，未升版本）：用户实机反馈收购客人买水时，一键上货把循环水养殖系统里已安装的水箱拽到了后柜台。现有收集会从主库存递归进入任何带 `contentWindow` 的物品，因而进入官方机器（`InitMachinery` 的 `machinery` / `MACHINE`，窗口为 `MachineryPanelRow`）。官方 RAS 水箱槽 `mayInventoryRemoveItemFunc` 为 false，但上货的 `TryAcceptAll` 仍能拆下 `ras_water_tank`。已改为：机器宿主不再向内递归；父级链上有机器的物品（水箱、鱼、滤芯、饲料、电池、加工中的输入输出等）不得作为候选。不是把机器加为来源。规则测试 PASS: 4102 assertions；官方扫描 Error: <none>，Refused: False，MethodsScanned: 653，Capabilities: <none>，HardFlags: 0，Findings: 0。构建 DLL 363,008 字节，SHA-256 `f0f4cba99540b96bd4244ab7b03606f29522700e04905a484922c8f4b0e7487e`。当时《Probably Stolen》正在运行（PID 1628），故未覆盖安装 `Mods/`（Mods 仍为 16:52 的菜单修复构建，361,472 字节，SHA-256 `0abd304100c6c9094c915b7db45370e87ddee1f914d201126e5b35d3c7a72926`）。清单仍为 1.7.3 / 0.46D。关闭游戏后安装本 DLL，并复验：买水时养殖系统水箱留在机内；机器内其他物品不被上货；主库存与普通容器、锁定出售、上限、右键菜单与利润不回归。
+- 源码状态：清单、程序集与初始化日志已同步为 1.7.3。模组名称 `Probably Managed / 经营有方`，内部 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变。已更新本地 `release/NextOpeningVisitors/` 与备份 ZIP。本次未上传 Workshop，未提交或推送 Git，未改模组制造机。
+- 1.7.3 发布（2026-11-27 00:20 CST Asia/Shanghai）：把 1.7.2 发布包之后的本地设置改动升为 1.7.3 并打入发布包。功能开关改到官方模组管理齿轮，一套全局设置对所有存档生效；新增「弹药制造／Ammo manufacturing」（默认开启，关闭后不登记弹药、火药、打印芯片和弹药盒）；已移除游戏内 F8 设置窗口，按 F8 不再打开本模组设置。登记配置时仍只用 `LocHelper.ResolveStartupLocale()`。规则测试 PASS: 3720 assertions；构建并覆盖安装到 Mods/NextOpeningVisitors/（游戏当时未运行；DLL 326,144 字节，SHA-256 `cb9e3325499206cd30b261b1012f4ec16e10a6a09720fcfc78e51c92aa3f8d85`）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 513，Capabilities: <none>，HardFlags: 0，Findings: 0。构建、安装与发布 DLL 及清单、以及 `Textures/Items/` 下 21 张贴图均逐字节一致（清单 SHA-256 `aa50561bdb70d9bf2a77b6b55369b5ffa83f51f103e4c0e89c7e590b25a69f48`，1389 字节）。发布目录共 23 个文件、336739 字节。备份 ZIP `release/NextOpeningVisitors-1.7.3.zip` 为 126821 字节，SHA-256 `6142cb2ce62d45a1afa969abae60e369b9c67da9712deb1cd72cf019eb230a9b`。贴图哈希与 1.7.2 发布包相同。清单 ID 仍为 `nextopeningvisitors`，GameVersions 仍为 0.46D。未上传 Workshop，未调用 `SubmitItemUpdate` 或 `CreateItem`，未改 Workshop ID，未提交或推送 Git，未改模组制造机。齿轮面板、「关闭弹药制造后再进档」、主菜单语言切换的游戏内验收仍未执行。详见[1.7.3 发布记录](v1.7.3.md)。
+- 后续本地修订（2026-11-26 23:51 CST Asia/Shanghai，未升版本）：把 14 项功能开关改为官方全局 `ModConfig`（模组管理齿轮 + F8 共用同一存储），新增「弹药制造／Ammo manufacturing」（`ModFeature.AmmoManufacturing = 15`），默认开启。关闭后不登记弹药、火药、12 张打印芯片和弹药盒，打印与货表补丁直接返回。旧每档 `feature_settings.v1` 键只忽略、不作为数据源，也不会导致读档失败。规则测试 PASS: 3720 assertions；构建并覆盖安装到 Mods/NextOpeningVisitors/（游戏当时未运行；DLL 330,240 字节，SHA-256 `007d4ff9b70ff59ff8383403641e0e810dc4405c3f5fc490a3ceedf252b45980`）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 532，Capabilities: <none>，HardFlags: 0，Findings: 0。构建 DLL 与安装 DLL、源码清单与安装清单均逐字节一致（清单 SHA-256 `78b3c8d674abff3d41e1e7e8de5966e88630f2383fd2c72083b8b2104c4c327f`）。清单 ID 仍为 `nextopeningvisitors`，版本仍为 1.7.2，GameVersions 仍为 0.46D；仅更新了说明中的开关数量。未打新发布包，未上传 Workshop，未改 Workshop ID，未提交或推送 Git，未改模组制造机。齿轮面板、F8 与「关闭弹药制造后再进档」的游戏内验收仍未执行。
+- 移除游戏内 F8 设置窗口（2026-11-27 00:14 CST Asia/Shanghai，未升版本）：设置只保留在官方模组管理齿轮面板。已删除 `src/FeatureSettingsUI.cs`（含 `FeatureSettingsInputHandler` 与覆盖层窗口），不再向 `InputActionManager` 注册或消费 F8。全局 `ModConfig`、14 项开关（含「弹药制造」，默认开启，关闭后不登记物品、打印与货表补丁直接返回）以及 `RegisterConfig` / 标签回调只用 `LocHelper.ResolveStartupLocale()` 的语言锁定修复均予保留。规则测试 PASS: 3720 assertions；构建 DLL 326,144 字节，SHA-256 `bb10127af596dba1b1bdc93512640d3bb83fa856444c8f1bac755684ca9555ce`；官方扫描 Error: <none>，Refused: False，MethodsScanned: 513，Capabilities: <none>，HardFlags: 0，Findings: 0。当时未发现游戏进程，已覆盖安装到 Mods/NextOpeningVisitors/，构建与安装 DLL、清单哈希一致（清单 SHA-256 `04ae41daa4f7dc58456962989322233df91433b33186fab409d0e00fe941e7d6`）。清单 ID 仍为 `nextopeningvisitors`，版本仍为 1.7.2，GameVersions 仍为 0.46D。未打新发布包，未上传 Workshop，未改 Workshop ID，未提交或推送 Git，未改模组制造机。用户需重新启动游戏后再确认：按 F8 不再打开本模组设置、齿轮面板仍可用、主菜单语言正常。齿轮面板与「关闭弹药制造后再进档」的游戏内验收仍未执行。
+- 语言回归修复（2026-11-27 00:02 CST Asia/Shanghai）：23:51 安装后，用户在 23:56 反馈主菜单保持英文、下拉框虽勾选简体中文但切换无效。Player.log 在本模组 OnEnable 之后立即出现 Unity Localization `Attempting to use an invalid operation handle`，随后其他模组的 `LocHelper.GetLocalized*` / `GetTable` 失败；上一局 Player-prev.log 在同一加载顺序下无此错误。原因是 `RegisterConfig` 在官方 `LocHelper.SetLocale` 的 `InitializationOperation` 完成前调用了 `GetCurrentLocaleCode()`（读取 `LocalizationSettings.SelectedLocale`）。已改为只用 `ResolveStartupLocale()`（读 ES3 已存语言，不碰 `SelectedLocale`）。规则测试 PASS: 3720 assertions；构建 DLL 330,240 字节，SHA-256 `b65bd1e54aaa3a700b277fa156008e827a7787e4644f01eadb268e47e050bba0`；官方扫描 Error: <none>，Refused: False，MethodsScanned: 533，Capabilities: <none>，HardFlags: 0，Findings: 0。当时未发现游戏进程，已覆盖安装到 Mods/NextOpeningVisitors/，构建与安装 DLL、清单哈希一致。用户需重新启动游戏后再验主菜单语言。游戏内语言切换仍待用户确认。
+- 真实游戏内验收：用户于 2026-11-20 确认 1.7.0“夜猫子”功能测试无问题；于 2026-11-26 确认弹药、火药、芯片与弹药盒“测试完毕，暂时没发现什么问题”，随后确认配件高亮改进“没问题了”。两项均为用户验收，未提供逐项场景清单。存档读写、11 语言显示、与模组制造机同开及全局加载／禁用清单仍未单独确认。
+- 1.7.2 自动化与安装（2026-11-26 16:44 CST Asia/Shanghai）：规则测试 PASS: 3637 assertions；构建并覆盖安装到 Mods/NextOpeningVisitors/（游戏当时未运行；DLL 323,072 字节，SHA-256 1252e8e4f30bf17b7cf39725776466e8051192fe3c954edd3718cdb3150fe917）；官方扫描 Error: <none>，Refused: False，MethodsScanned: 497，Capabilities: <none>，HardFlags: 0，Findings: 0。构建、安装与发布 DLL 及清单逐字节一致。
+- 发布包：`release/NextOpeningVisitors/` 含 1.7.2 manifest、DLL 和 `Textures/Items/` 下 21 张贴图（20 张新增物品图 + `night_owl_icon.png`），共 23 个文件、333499 字节。备份 ZIP `release/NextOpeningVisitors-1.7.2.zip` 为 125242 字节，SHA-256 `6108b142c36cf60bf9561ca02f69eb37b08c96394a626ea1a638743d96f61699`。创意工坊上传由用户自行完成，详见[1.7.2 发布记录](v1.7.2.md)。
 
 本文是当前自动化数字和全局验证状态的唯一记录。功能级覆盖范围与游戏内清单见[总索引](../README.md#功能手册)，不要在本文件复制各功能全文。
+
+以下 1.0–1.0.3 各节保留当天在 1.7.1 身份下的本地实现过程；这些内容已于同日随 1.7.2 纳入发布包，工坊上传由用户自行完成。
+
+## 1.0 弹药、火药与打印芯片本地实现（2026-11-26）
+
+- 在 1.7.1 身份不变的前提下，于活源新增 6 种弹药、火药和 12 张 3D 打印芯片，源码位于 `src/ammo/`，图标来自设计包 `pack/Textures/Items/`（19 张），未打包预览目录中的原版对照图。未与模组制造机合并，也未改其源码或 Workshop。
+- 纯规则测试由 2790 条增至 3531 条，覆盖物品 ID、售价、口径与违禁标签、芯片配方常量、11 语言和「（穿甲）」命名。构建脚本改为递归编译 `src/**/*.cs`，并支持 `--no-install`。
+- 官方扫描通过（459 个方法，无权限、0 硬标记、0 发现）。本结果不证明打印机、客人货表、货箱、存档或与模组制造机同开正确。
+- 切图尚未当作用户验收通过的出荷美术。未升版本、未更新 `release/`、未上传创意工坊。
+
+## 1.0.1 火药占位锁成 3×2（2026-11-26）
+
+- 用户反馈 `gunpowder` 背包占位少一格。未改设计师 `gunpowder.png`。官方 `SetSpriteAndShapeFromMod` 按每格中心像素取样；当前 48×32 图标经 `LoadImage` 翻转后，左上格中心透明，会建成 5 格而不是 3×2。
+- `CreateGunpowder` 在设完精灵后显式调用官方 `SetShape(new GridShapeBuilder().SetData(..., 3))`，把占位锁成完整 3×2。纯规则测试增加对这一约定的断言（现为 3540 条）。
+- 构建、本地安装和官方扫描已完成（见上）。游戏内占位仍为 untested，直到用户再验收。未升版本、未更新 `release/`、未上传创意工坊。
+
+## 1.0.3 打开改装面板与改造订单配件分阶段高亮（2026-11-26）
+
+- 在 1.7.1 身份不变、也不改模组制造机的前提下，按锁定合同调整物品高亮：打开可改装枪内容窗口时高亮当前空槽能装的配件；改造订单只针对 `GunOrderData.ResolveOrderGun()`，必选未完成时只提示能满足基本需求且可安装的配件，全部达标后再提示其余可安装配件；盘查不叠加；收购与打开面板取并集。兼容性调用原版 `TryFindOneValidInventorySlot`，不使用 `MayTarget`。未升版本、未提交、未上传 Workshop。
+- 规则测试由 3603 条增至 3637 条，覆盖无顾客开／关面板、盘查排他、收购并集、已安装／满槽不提示、未放置订单枪、必选优先与达标后的其余可安装配件，以及自定义／维修基础武器规则不变。构建与安装 DLL 均为 323,072 字节，SHA-256 `12E39BE4A19A75D6AA4AF0598BF909045C1FEA7DF7AE62DD8561A074153FA389`。官方扫描 MethodsScanned: 497，Error: <none>，Refused: False，HardFlags: 0，Findings: 0。游戏当时未运行，已覆盖安装到 Mods/NextOpeningVisitors/（15:15 Asia/Shanghai）。上述游戏内高亮场景均为 untested。
+
+## 1.0.2 弹药盒 `ammo_case`（2026-11-26）
+
+- 在已安装的弹药／火药／芯片活源上新增本模组物品 `ammo_case`（不是原版 `ammo_box`）。官方 `CreateInventoryWindow(5, 3)` + Machinery 窗口，容量 15，只接受已拥有的 1×1 弹药；占位在代码里锁成 3×3。12 张弹药芯片改为产出 1 个装满 15 发对应弹药的新盒子，不消耗已有空盒。单一口径时给盒子打上 `AMMUNITION` 与 `AMMO_BOX_CONTENT_CALIBER_TAG`，空盒或混装则去掉，便于原版弹药买家按口径收购。空盒不上货表，也不使用官方打包／拆包。
+- 规则测试由 3540 条增至 3603 条。构建与安装 DLL 均为 320,512 字节，SHA-256 `D7D66199EF3C0D16FE400DB09F3F48709C6BD3684417491DAE78CC1705A9B513`。官方扫描 MethodsScanned: 481，Error: <none>，Refused: False，HardFlags: 0，Findings: 0。游戏当时未运行，已覆盖安装到 Mods/NextOpeningVisitors/（14:24 Asia/Shanghai）。游戏内占位、打印装满的盒子、出售、嵌套、存档和 11 语言显示仍为 untested。未升版本、未更新 `release/`、未上传创意工坊。
 
 ## 1.1 夜猫子图标修复（2026-11-20）
 
@@ -43,6 +131,91 @@ python Modding/NextOpeningVisitors/run_scan.py
 最终执行结果：
 
 ```text
+右键「固定」回归与高亮占格贴合（2026-11-28 16:14 CST Asia/Shanghai，未升版本，已安装到 Mods）：
+PASS: 4139 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.
+Error: none
+Refused: False
+MethodsScanned: 676
+Capabilities: none
+HardFlags: 0
+Findings: 0
+真实游戏内验收：未执行。需用户完全退出并重启后复验：右键菜单「固定／取消固定」仍在原版最后一行；锁定出售在其下方；关闭上货时无锁定行且「固定」仍在；细长工具与异形物品高亮贴合占格。
+本地安装：已完成（Mods/NextOpeningVisitors/，2026-11-28 16:14 CST 覆盖安装，游戏当时未运行；DLL 366,592 字节，SHA-256 622ea9f2d214615eafc6345f1300a3dcfbccb61ca97ca960f8310154af6beb21）。构建与安装哈希一致。清单仍为 1.7.4。
+发布包：未更新，版本仍为 1.7.4。
+
+1.7.4（2026-11-27 17:24 CST（Asia/Shanghai），版本升级后复验，已打本地发布包）：
+PASS: 4102 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.
+Error: <none>
+Refused: False
+MethodsScanned: 653
+Capabilities: <none>
+HardFlags: 0
+Findings: 0
+真实游戏内验收：用户已在升版前的 1.7.3 身份本地构建中实机反馈布局、混合灌水成本、右键菜单卡死和养殖水箱被拖出，并已按当时规格修正；1.7.4 版本升级后的完整游戏内回归仍未执行。齿轮下拉与高于预算档、锁定出售存档读写、11 语言显示、与模组制造机同开等仍为未测试。
+本地安装：已完成（Mods/NextOpeningVisitors/，2026-11-27 17:24 CST（Asia/Shanghai） 覆盖安装，游戏当时未运行；DLL 363,008 字节，SHA-256 7bb92cf1039a26d7c26e9172fd303c5ed8e9985ba8f2209d4484bdf7de3072bd）。构建 DLL 与安装 DLL、源码清单与安装清单均逐字节一致（清单 SHA-256 bdb9a6ba6e9096fc8a3510d7991fb8c943a84a9f482fa886ad4997d4c596f256，1727 字节）。
+发布包：已更新为 1.7.4，见[1.7.4 发布记录](v1.7.4.md)。
+
+利润公式修正（2026-11-27 15:52 CST Asia/Shanghai，未升版本，未安装到 Mods，因游戏正在运行）：
+PASS: 4015 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.
+Error: <none>
+Refused: False
+MethodsScanned: 599
+Capabilities: <none>
+HardFlags: 0
+Findings: 0
+真实游戏内验收：未执行。需在用户关闭游戏并安装后复验：廉价买入物品的利润用实付；自制/无买入价物品用基础价；布局与总价值上限不变。
+本地安装：未执行（游戏正在运行，PID 20692；仅构建到 Modding/NextOpeningVisitors/build/NextOpeningVisitors.dll，350,720 字节，SHA-256 de86e45f3e45989fd727969c768317a9fbbc87e5aeca5a0fbef77d757a69553f）。Mods 仍为 15:10 上限构建。
+发布包：未更新，版本仍为 1.7.3。
+
+一键上货总价值上限（2026-11-27 15:10 CST Asia/Shanghai，未升版本，已安装到 Mods）：
+PASS: 4001 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.
+Error: <none>
+Refused: False
+MethodsScanned: 592
+Capabilities: <none>
+HardFlags: 0
+Findings: 0
+真实游戏内验收：用户此前已试玩并反馈布局问题；布局修正与本次四档上限下拉、高于预算后的原版确认框、隐藏上货按钮后出售居中、三行页脚及完整上货逻辑仍待复验。
+本地安装：已完成（Mods/NextOpeningVisitors/，2026-11-27 15:10 CST 覆盖安装，游戏当时未运行；DLL 349,184 字节，SHA-256 7f0cd114318ed4efdd9b420404774a3e9c1dd3cbd18624ef4d5925e6968c08e0）。构建 DLL 与安装 DLL、源码清单与安装清单均逐字节一致（清单 SHA-256 aa50561bdb70d9bf2a77b6b55369b5ffa83f51f103e4c0e89c7e590b25a69f48，1389 字节）。
+发布包：未更新，版本仍为 1.7.3。
+
+交易平板布局修正（2026-11-27 14:58 CST Asia/Shanghai，未升版本，已安装到 Mods）：
+PASS: 3855 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.
+Error: <none>
+Refused: False
+MethodsScanned: 577
+Capabilities: <none>
+HardFlags: 0
+Findings: 0
+真实游戏内验收：用户于 2026-11-27 试玩后确认按钮出现、利润行出现，并反馈两处布局问题（按钮大小/居中，顾客预算与上方横线重叠）。修正后的布局尚未复验。上货逻辑、齿轮开关、鉴定/改装隐藏按钮、小费/议价后的预算与利润、拥挤柜台及与模组制造机同开仍未在游戏内完整观察。
+本地安装：已完成（Mods/NextOpeningVisitors/，2026-11-27 14:58 CST 覆盖安装，游戏当时未运行；DLL 339,968 字节，SHA-256 f0d09279c63c63791ea88cad24c2dea03fb4583373e686276a1481cf9a129d38）。构建 DLL 与安装 DLL、源码清单与安装清单均逐字节一致（清单 SHA-256 aa50561bdb70d9bf2a77b6b55369b5ffa83f51f103e4c0e89c7e590b25a69f48，1389 字节）。
+发布包：未更新，版本仍为 1.7.3。
+
+工作区本地实现（2026-11-27 14:43 CST Asia/Shanghai，未升版本；14:46 用户关游戏后补装同一 DLL）：
+PASS: 3855 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.
+Error: <none>
+Refused: False
+MethodsScanned: 575
+Capabilities: <none>
+HardFlags: 0
+Findings: 0
+真实游戏内验收：当时未执行。14:46 安装后用户试玩，见上方布局修正记录。
+本地安装：14:43 构建时游戏正在运行，仅产出 build/NextOpeningVisitors.dll（339,456 字节，SHA-256 a812e8efeab11c3fe1ac8ad3d548a0f648ed685228e6fa18656b6aceed4e1a3d）；14:46 用户关闭游戏后覆盖安装到 Mods/NextOpeningVisitors/，构建与安装哈希一致。
+发布包：未更新，版本仍为 1.7.3。
+
+1.7.2（2026-11-26 16:44 CST Asia/Shanghai，版本升级后复验）：
+PASS: 3637 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo and localization rules verified.
+Error: <none>
+Refused: False
+MethodsScanned: 497
+Capabilities: <none>
+HardFlags: 0
+Findings: 0
+真实游戏内验收：用户于 2026-11-26 确认弹药／火药／芯片／弹药盒“测试完毕，暂时没发现什么问题”，并确认配件高亮改进“没问题了”；未提供逐项场景清单。1.7.0 夜猫子仍以 2026-11-20 用户确认为准。存档、11 语言、模组制造机同开未单独确认。
+本地安装：已完成（Mods/NextOpeningVisitors/，2026-11-26 16:44 CST 覆盖安装，游戏当时未运行；DLL 323,072 字节，SHA-256 1252e8e4f30bf17b7cf39725776466e8051192fe3c954edd3718cdb3150fe917）
+发布包：已更新 release/NextOpeningVisitors/ 与 NextOpeningVisitors-1.7.2.zip；构建 == Mods == release。Workshop 上传留给用户。
+
+1.7.1 发布候选当时结果（2026-11-21，保留备查）：
 PASS: 2790 assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl and localization rules verified.
 Error: <none>
 Refused: False
@@ -85,6 +258,8 @@ F8 功能列表现有 13 项独立开关并随存档保存，默认全部开启�
 | 需求与盘查高亮 | [demand-highlight](../features/demand-highlight.md#验证与验收) |
 | 自动鉴定 | [appraisal-assistant](../features/appraisal-assistant.md#验证与验收) |
 | 改造人检测 | [aug-detection](../features/aug-detection.md#验证与验收) |
+| 弹药、火药、打印芯片与弹药盒 | [ammo-gunpowder](../features/ammo-gunpowder.md#验收) |
+| 一键上货与交易利润栏 | [one-click-stocking-and-profit](../features/one-click-stocking-and-profit.md#验收标准) |
 
 所有功能手册中的游戏内复选项目前均未执行；勾选时必须基于真实运行记录，并注明必要的版本或场景差异。
 
@@ -95,7 +270,7 @@ F8 功能列表现有 13 项独立开关并随存档保存，默认全部开启�
 ### 4.1 加载与生命周期
 
 - [ ] 本地 Mod 被发现，ID 为 `nextopeningvisitors`。
-- [ ] 启用并按要求重启后出现 `Initialized: Next Opening Visitors v1.7.0`。
+- [ ] 启用并按要求重启后出现 `Initialized: Probably Managed / 经营有方 v1.7.5`。
 - [ ] 没有缺失方法、字段、Harmony 目标或程序集异常。
 - [ ] 本地与 Workshop 没有同时加载两份副本。
 - [ ] 禁用后不再生成预测、高亮、放大镜提示或自动电话，重启用无残留异常。
@@ -123,8 +298,8 @@ F8 功能列表现有 13 项独立开关并随存档保存，默认全部开启�
 2. `build/NextOpeningVisitors.dll` 与 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll` 一致；
 3. 本地安装目录的 `manifest.xml` 与项目清单一致；
 4. 清单、程序集和初始化日志版本一致；
-5. `release/NextOpeningVisitors/` 仅包含最新清单和 DLL；
-6. 发布目录没有 PDB、游戏程序集、反编译材料、测试、日志或本地设置。
+5. `release/NextOpeningVisitors/` 仅包含最新清单、DLL 和 `Textures/Items/`；
+6. 发布目录没有 PDB、游戏程序集、反编译材料、测试、日志、预览对照图或本地设置。
 
 ## 6. 发布前记录模板
 
@@ -146,4 +321,12 @@ Workshop：1.6.0 已于 2026-11-02 上传原项目 3829299781；接口公开、�
 
 ## 7. 当前发布状态
 
-1.7.0 已于 2026-11-20 上传既有 Workshop 项目 `3829299781`。`SubmitItemUpdate` 返回成功；远程接口确认文件大小为 268428 字节、内容 ID 为 4895355402611120545，项目公开且未封禁。用户发现实际页面仍显示旧描述后，已对同项目重新提交当前描述，最终更新时间为 1795143018，远程描述仍与本地 BBCode 逐字一致。第二次提交后的页面返回“隐藏或无权限查看”，新版描述尚待页面恢复可见后复验。最终文件哈希、用户验收边界与两次提交说明见[1.7.0 发布记录](v1.7.0.md)。本次未执行客户端下载后的逐字节核验。
+1.7.5 本地发布包已于 2026-11-28 就绪，详见[1.7.5 发布记录](v1.7.5.md)。本次未上传创意工坊，未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建 Workshop 项目；用户将自行更新既有项目 `3829299781`。远程文件与页面状态须在实际上传后再核验。本次未改远程商店介绍。
+
+1.7.4 本地发布包已于 2026-11-27 就绪，详见[1.7.4 发布记录](v1.7.4.md)。
+
+1.7.3 本地发布包已于 2026-11-27 就绪，详见[1.7.3 发布记录](v1.7.3.md)。
+
+1.7.2 本地发布包已于 2026-11-26 就绪，详见[1.7.2 发布记录](v1.7.2.md)。
+
+1.7.0 曾于 2026-11-20 上传同一 Workshop 项目 `3829299781`。当时 `SubmitItemUpdate` 返回成功；远程接口确认文件大小为 268428 字节、内容 ID 为 4895355402611120545，项目公开且未封禁。用户发现实际页面仍显示旧描述后，已对同项目重新提交当时描述。第二次提交后的页面曾返回“隐藏或无权限查看”。最终文件哈希与说明见[1.7.0 发布记录](v1.7.0.md)。1.7.0 未执行客户端下载后的逐字节核验。

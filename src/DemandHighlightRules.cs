@@ -72,5 +72,62 @@ namespace NextOpeningVisitors
         {
             return Math.Max(1f, gridSize / 16f);
         }
+
+        internal static bool ShouldScanHighlights(
+            bool hasStoreAndEmporium,
+            bool inspection,
+            bool gunsmithCustomer,
+            bool buying,
+            bool gunsmithHighlightEnabled,
+            bool hasVisibleModdableGunPanel)
+        {
+            if (!hasStoreAndEmporium) return false;
+            if (inspection || gunsmithCustomer || buying) return true;
+            return gunsmithHighlightEnabled && hasVisibleModdableGunPanel;
+        }
+
+        internal static bool ShouldHighlightOpenPanelParts(
+            bool gunsmithHighlightEnabled,
+            bool inspection,
+            bool gunsmithCustomer,
+            bool hasVisibleModdableGunPanel)
+        {
+            if (!gunsmithHighlightEnabled || inspection || gunsmithCustomer) return false;
+            return hasVisibleModdableGunPanel;
+        }
+
+        internal static bool ShouldUseGunsmithItemScanRange(bool gunsmithCustomer, bool openPanelParts)
+        {
+            return gunsmithCustomer || openPanelParts;
+        }
+
+        internal static bool MatchesOpenPanelPart(bool weaponMod, bool installedOnOpenGun, bool installableOnAnyOpenPanel)
+        {
+            return weaponMod && !installedOnOpenGun && installableOnAnyOpenPanel;
+        }
+
+        internal static bool ShouldHighlightGunsmithPart(
+            bool weaponMod,
+            bool resolvedGunPresent,
+            bool officialCompatible,
+            bool installedOnResolvedGun,
+            bool anyMandatoryUnmet,
+            bool matchesPendingMandatory)
+        {
+            if (!weaponMod || !resolvedGunPresent || installedOnResolvedGun || !officialCompatible)
+                return false;
+            return anyMandatoryUnmet ? matchesPendingMandatory : true;
+        }
+
+        internal static bool ShouldIncludeOpenPanelForCompatibility(bool gunsmithCustomer, bool openGunIsResolvedOrderGun)
+        {
+            if (gunsmithCustomer) return openGunIsResolvedOrderGun;
+            return true;
+        }
+
+        internal static bool UnionBuyingWithPanel(bool buyingMatch, bool panelMatch)
+        {
+            return buyingMatch || panelMatch;
+        }
     }
 }

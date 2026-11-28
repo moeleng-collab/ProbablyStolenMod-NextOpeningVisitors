@@ -8,12 +8,14 @@ namespace NextOpeningVisitors
         private static readonly Dictionary<string, string> English = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: Features",
-            ["ui.intro"] = "Each toggle applies immediately and is saved with the run. Press F8 again to close.",
+            ["ui.intro"] = "Each toggle is saved globally for all saves. Open this mod's Modding gear panel to change settings, restore defaults, or apply.",
             ["ui.enableAll"] = "Enable all",
             ["ui.disableAll"] = "Disable all",
             ["ui.groupVisitors"] = "Visitors and phone",
             ["ui.groupForecasts"] = "Forecasts and item highlights",
             ["ui.groupAppraisal"] = "Appraisal and identity",
+            ["ui.groupItems"] = "Items and manufacturing",
+            ["ui.groupTrade"] = "Trade and counter",
             ["feature.VisitorPriority"] = "Prioritize suppliers and Odin next opening",
             ["feature.AppointmentDeduplication"] = "Merge duplicate appointments, keeping the earliest",
             ["feature.PhoneCooldownReset"] = "One-click phone cooldown reset",
@@ -29,16 +31,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Appraised glowberry quality markers",
             ["feature.MagnifierAugDetection"] = "Magnifier augmented-human detection and reasons",
             ["feature.ArrivalIdentityAlert"] = "Augmented and wanted customer arrival alerts",
+            ["feature.AmmoManufacturing"] = "Ammo manufacturing",
+            ["feature.OneClickStocking"] = "One-click stocking",
+            ["feature.TradeProfitRow"] = "Trade profit row",
+            ["ui.stockingBudgetAllowance"] = "One-click stocking value limit",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Used only when one-click stocking is on. The official sale total after placement may reach the chosen cap, rounded down.",
+            ["ui.stockingCap.atOrBelowBudget"] = "At or below customer budget",
+            ["ui.stockingCap.above1Percent"] = "Up to 1% above",
+            ["ui.stockingCap.above5Percent"] = "Up to 5% above",
+            ["ui.stockingCap.above10Percent"] = "Up to 10% above",
         };
         private static readonly Dictionary<string, string> Chinese = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening：功能开关",
-            ["ui.intro"] = "每项独立生效并随存档保存。再次按 F8 关闭。",
+            ["ui.intro"] = "每项设置全局保存、对所有存档生效。请在模组管理界面点齿轮打开设置，可恢复默认设置或应用。",
             ["ui.enableAll"] = "全部开启",
             ["ui.disableAll"] = "全部关闭",
             ["ui.groupVisitors"] = "访客与电话",
             ["ui.groupForecasts"] = "预测与物品高亮",
             ["ui.groupAppraisal"] = "鉴定与身份提醒",
+            ["ui.groupItems"] = "物品与制造",
+            ["ui.groupTrade"] = "交易与柜台",
             ["feature.VisitorPriority"] = "供货商与奥丁下一次开店优先到访",
             ["feature.AppointmentDeduplication"] = "合并重复预约并保留最早时间",
             ["feature.PhoneCooldownReset"] = "电话联系人冷却一键清除",
@@ -54,16 +67,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "荧光莓鉴定后品质标志",
             ["feature.MagnifierAugDetection"] = "放大镜改造人检测与理由",
             ["feature.ArrivalIdentityAlert"] = "改造体与通缉犯到店提醒",
+            ["feature.AmmoManufacturing"] = "弹药制造",
+            ["feature.OneClickStocking"] = "一键上货",
+            ["feature.TradeProfitRow"] = "交易利润栏",
+            ["ui.stockingBudgetAllowance"] = "一键上货总价值上限",
+            ["ui.stockingBudgetAllowance.tooltip"] = "仅在「一键上货」开启时生效。上柜后的官方总计可达到所选上限（向下取整）。",
+            ["ui.stockingCap.atOrBelowBudget"] = "不高于顾客预算",
+            ["ui.stockingCap.above1Percent"] = "高于 1%",
+            ["ui.stockingCap.above5Percent"] = "高于 5%",
+            ["ui.stockingCap.above10Percent"] = "高于 10%",
         };
         private static readonly Dictionary<string, string> Japanese = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening：機能スイッチ",
-            ["ui.intro"] = "各項目はすぐ適用され、セーブデータに保存されます。F8をもう一度押すと閉じます。",
+            ["ui.intro"] = "各項目はすべてのセーブデータに共通して保存されます。設定の変更、初期化、適用はModdingの歯車から行います。",
             ["ui.enableAll"] = "すべて有効",
             ["ui.disableAll"] = "すべて無効",
             ["ui.groupVisitors"] = "来客と電話",
             ["ui.groupForecasts"] = "予測とアイテム強調",
             ["ui.groupAppraisal"] = "鑑定と身元警告",
+            ["ui.groupItems"] = "アイテムと製造",
+            ["ui.groupTrade"] = "取引とカウンター",
             ["feature.VisitorPriority"] = "次回開店時に仕入先とオーディンを優先",
             ["feature.AppointmentDeduplication"] = "重複予約をまとめ、最も早い時間を残す",
             ["feature.PhoneCooldownReset"] = "電話のクールダウンをワンクリック解除",
@@ -79,16 +103,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "鑑定済みグロウベリーの品質マーク",
             ["feature.MagnifierAugDetection"] = "拡大鏡による強化人間の検出と理由",
             ["feature.ArrivalIdentityAlert"] = "強化人間・指名手配客の来店警告",
+            ["feature.AmmoManufacturing"] = "弾薬の製造",
+            ["feature.OneClickStocking"] = "ワンクリック陳列",
+            ["feature.TradeProfitRow"] = "取引利益表示",
+            ["ui.stockingBudgetAllowance"] = "ワンクリック陳列の合計金額上限",
+            ["ui.stockingBudgetAllowance.tooltip"] = "「ワンクリック陳列」がオンのときだけ使います。陳列後の公式合計は、切り下げた選択上限まで達することがあります。",
+            ["ui.stockingCap.atOrBelowBudget"] = "顧客予算以下",
+            ["ui.stockingCap.above1Percent"] = "1%超過まで",
+            ["ui.stockingCap.above5Percent"] = "5%超過まで",
+            ["ui.stockingCap.above10Percent"] = "10%超過まで",
         };
         private static readonly Dictionary<string, string> German = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: Funktionen",
-            ["ui.intro"] = "Jede Option wirkt sofort und wird mit dem Spielstand gespeichert. Erneut F8 zum Schließen.",
+            ["ui.intro"] = "Jede Option wird global für alle Spielstände gespeichert. Änderungen, Standardwerte und Übernehmen finden Sie über das Zahnrad in der Modding-Verwaltung.",
             ["ui.enableAll"] = "Alle aktivieren",
             ["ui.disableAll"] = "Alle deaktivieren",
             ["ui.groupVisitors"] = "Besucher und Telefon",
             ["ui.groupForecasts"] = "Prognosen und Gegenstandsmarkierung",
             ["ui.groupAppraisal"] = "Prüfung und Identität",
+            ["ui.groupItems"] = "Gegenstände und Herstellung",
+            ["ui.groupTrade"] = "Handel und Theke",
             ["feature.VisitorPriority"] = "Lieferanten und Odin bei der nächsten Öffnung bevorzugen",
             ["feature.AppointmentDeduplication"] = "Doppelte Termine zusammenführen und den frühesten behalten",
             ["feature.PhoneCooldownReset"] = "Telefon-Abklingzeiten mit einem Klick löschen",
@@ -104,16 +139,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Qualitätsmarkierungen geprüfter Glow Berries",
             ["feature.MagnifierAugDetection"] = "Erkennung Augmentierter unter der Lupe samt Begründung",
             ["feature.ArrivalIdentityAlert"] = "Ankunftshinweise für augmentierte und gesuchte Kunden",
+            ["feature.AmmoManufacturing"] = "Munitionsherstellung",
+            ["feature.OneClickStocking"] = "Ein-Klick-Auffüllen",
+            ["feature.TradeProfitRow"] = "Handelsgewinnzeile",
+            ["ui.stockingBudgetAllowance"] = "Wertobergrenze für Ein-Klick-Auffüllen",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Gilt nur, wenn Ein-Klick-Auffüllen eingeschaltet ist. Die offizielle Verkaufssumme nach dem Platzieren darf die abgerundete Obergrenze erreichen.",
+            ["ui.stockingCap.atOrBelowBudget"] = "Nicht über dem Kundenbudget",
+            ["ui.stockingCap.above1Percent"] = "Bis 1 % darüber",
+            ["ui.stockingCap.above5Percent"] = "Bis 5 % darüber",
+            ["ui.stockingCap.above10Percent"] = "Bis 10 % darüber",
         };
         private static readonly Dictionary<string, string> Russian = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: функции",
-            ["ui.intro"] = "Каждый переключатель действует сразу и сохраняется с записью. Нажмите F8 ещё раз, чтобы закрыть.",
+            ["ui.intro"] = "Каждый переключатель сохраняется глобально для всех записей. Откройте шестерёнку в меню модов, чтобы изменить настройки, сбросить их или применить.",
             ["ui.enableAll"] = "Включить все",
             ["ui.disableAll"] = "Отключить все",
             ["ui.groupVisitors"] = "Посетители и телефон",
             ["ui.groupForecasts"] = "Прогнозы и подсветка предметов",
             ["ui.groupAppraisal"] = "Оценка и личность",
+            ["ui.groupItems"] = "Предметы и производство",
+            ["ui.groupTrade"] = "Торговля и прилавок",
             ["feature.VisitorPriority"] = "Приоритет поставщикам и Одину при следующем открытии",
             ["feature.AppointmentDeduplication"] = "Объединять повторяющиеся записи, оставляя самое раннее время",
             ["feature.PhoneCooldownReset"] = "Сброс телефонной перезарядки одним нажатием",
@@ -129,16 +175,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Метки качества оценённых светящихся ягод",
             ["feature.MagnifierAugDetection"] = "Обнаружение аугментированных под лупой и причины",
             ["feature.ArrivalIdentityAlert"] = "Оповещения о приходе аугментированных и разыскиваемых клиентов",
+            ["feature.AmmoManufacturing"] = "Производство боеприпасов",
+            ["feature.OneClickStocking"] = "Выкладка в один клик",
+            ["feature.TradeProfitRow"] = "Строка прибыли",
+            ["ui.stockingBudgetAllowance"] = "Предел суммы выкладки в один клик",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Действует только при включённой выкладке в один клик. Официальная сумма после размещения может достичь выбранного предела с округлением вниз.",
+            ["ui.stockingCap.atOrBelowBudget"] = "Не выше бюджета покупателя",
+            ["ui.stockingCap.above1Percent"] = "Выше на 1%",
+            ["ui.stockingCap.above5Percent"] = "Выше на 5%",
+            ["ui.stockingCap.above10Percent"] = "Выше на 10%",
         };
         private static readonly Dictionary<string, string> French = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening : fonctionnalités",
-            ["ui.intro"] = "Chaque option s’applique immédiatement et est enregistrée avec la partie. Appuyez de nouveau sur F8 pour fermer.",
+            ["ui.intro"] = "Chaque option est enregistrée globalement pour toutes les parties. Ouvrez l’icône d’engrenage de l’écran Mods pour modifier, restaurer ou appliquer les réglages.",
             ["ui.enableAll"] = "Tout activer",
             ["ui.disableAll"] = "Tout désactiver",
             ["ui.groupVisitors"] = "Visiteurs et téléphone",
             ["ui.groupForecasts"] = "Prévisions et surbrillance des objets",
             ["ui.groupAppraisal"] = "Expertise et identité",
+            ["ui.groupItems"] = "Objets et fabrication",
+            ["ui.groupTrade"] = "Commerce et comptoir",
             ["feature.VisitorPriority"] = "Prioriser les fournisseurs et Odin à la prochaine ouverture",
             ["feature.AppointmentDeduplication"] = "Fusionner les rendez-vous en double en conservant le plus tôt",
             ["feature.PhoneCooldownReset"] = "Effacement des délais téléphoniques en un clic",
@@ -154,16 +211,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Marqueurs de qualité des baies lumineuses expertisées",
             ["feature.MagnifierAugDetection"] = "Détection des humains augmentés à la loupe et motifs",
             ["feature.ArrivalIdentityAlert"] = "Alertes d’arrivée des clients augmentés et recherchés",
+            ["feature.AmmoManufacturing"] = "Fabrication de munitions",
+            ["feature.OneClickStocking"] = "Réapprovisionnement en un clic",
+            ["feature.TradeProfitRow"] = "Ligne de bénéfice",
+            ["ui.stockingBudgetAllowance"] = "Plafond de valeur du réapprovisionnement en un clic",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Utilisé uniquement lorsque le réapprovisionnement en un clic est activé. Le total officiel après placement peut atteindre le plafond choisi, arrondi à l’inférieur.",
+            ["ui.stockingCap.atOrBelowBudget"] = "Pas au-dessus du budget du client",
+            ["ui.stockingCap.above1Percent"] = "Jusqu’à 1 % au-dessus",
+            ["ui.stockingCap.above5Percent"] = "Jusqu’à 5 % au-dessus",
+            ["ui.stockingCap.above10Percent"] = "Jusqu’à 10 % au-dessus",
         };
         private static readonly Dictionary<string, string> Spanish = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: funciones",
-            ["ui.intro"] = "Cada interruptor se aplica de inmediato y se guarda con la partida. Pulsa F8 otra vez para cerrar.",
+            ["ui.intro"] = "Cada opción se guarda de forma global para todas las partidas. Abre el engranaje de la gestión de mods para cambiar, restaurar o aplicar los ajustes.",
             ["ui.enableAll"] = "Activar todo",
             ["ui.disableAll"] = "Desactivar todo",
             ["ui.groupVisitors"] = "Visitantes y teléfono",
             ["ui.groupForecasts"] = "Pronósticos y resaltado de objetos",
             ["ui.groupAppraisal"] = "Tasación e identidad",
+            ["ui.groupItems"] = "Objetos y fabricación",
+            ["ui.groupTrade"] = "Comercio y mostrador",
             ["feature.VisitorPriority"] = "Priorizar a proveedores y a Odín en la próxima apertura",
             ["feature.AppointmentDeduplication"] = "Fusionar citas duplicadas y conservar la más temprana",
             ["feature.PhoneCooldownReset"] = "Restablecer de un clic los tiempos de espera del teléfono",
@@ -179,16 +247,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Marcadores de calidad de bayas luminosas tasadas",
             ["feature.MagnifierAugDetection"] = "Detección de humanos aumentados con la lupa y motivos",
             ["feature.ArrivalIdentityAlert"] = "Alertas de llegada de clientes aumentados y buscados",
+            ["feature.AmmoManufacturing"] = "Fabricación de munición",
+            ["feature.OneClickStocking"] = "Reposición en un clic",
+            ["feature.TradeProfitRow"] = "Fila de beneficio",
+            ["ui.stockingBudgetAllowance"] = "Límite de valor de la reposición en un clic",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Solo se usa cuando la reposición en un clic está activada. El total oficial tras colocar puede alcanzar el límite elegido, redondeado hacia abajo.",
+            ["ui.stockingCap.atOrBelowBudget"] = "No superior al presupuesto del cliente",
+            ["ui.stockingCap.above1Percent"] = "Hasta un 1 % por encima",
+            ["ui.stockingCap.above5Percent"] = "Hasta un 5 % por encima",
+            ["ui.stockingCap.above10Percent"] = "Hasta un 10 % por encima",
         };
         private static readonly Dictionary<string, string> Polish = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: funkcje",
-            ["ui.intro"] = "Każda opcja działa od razu i jest zapisywana wraz z zapisem. Naciśnij F8 ponownie, aby zamknąć.",
+            ["ui.intro"] = "Każda opcja jest zapisywana globalnie dla wszystkich zapisów. Otwórz ikonę koła zębatego w menedżerze modów, aby zmienić, przywrócić lub zastosować ustawienia.",
             ["ui.enableAll"] = "Włącz wszystko",
             ["ui.disableAll"] = "Wyłącz wszystko",
             ["ui.groupVisitors"] = "Goście i telefon",
             ["ui.groupForecasts"] = "Prognozy i podświetlenie przedmiotów",
             ["ui.groupAppraisal"] = "Wycena i tożsamość",
+            ["ui.groupItems"] = "Przedmioty i produkcja",
+            ["ui.groupTrade"] = "Handel i lada",
             ["feature.VisitorPriority"] = "Priorytet dla dostawców i Odina przy następnym otwarciu",
             ["feature.AppointmentDeduplication"] = "Scalaj zdublowane wizyty, zachowując najwcześniejszy termin",
             ["feature.PhoneCooldownReset"] = "Jednym kliknięciem usuń czas odnowienia telefonu",
@@ -204,16 +283,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Znaczniki jakości wycenionych świetlistych jagód",
             ["feature.MagnifierAugDetection"] = "Wykrywanie augmentowanych pod lupą i powody",
             ["feature.ArrivalIdentityAlert"] = "Alerty przybycia klientów augmentowanych i poszukiwanych",
+            ["feature.AmmoManufacturing"] = "Produkcja amunicji",
+            ["feature.OneClickStocking"] = "Uzupełnianie jednym kliknięciem",
+            ["feature.TradeProfitRow"] = "Wiersz zysku",
+            ["ui.stockingBudgetAllowance"] = "Limit wartości uzupełniania jednym kliknięciem",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Działa tylko przy włączonym uzupełnianiu jednym kliknięciem. Oficjalna suma po wystawieniu może osiągnąć wybrany limit zaokrąglony w dół.",
+            ["ui.stockingCap.atOrBelowBudget"] = "Nie wyżej niż budżet klienta",
+            ["ui.stockingCap.above1Percent"] = "Do 1% powyżej",
+            ["ui.stockingCap.above5Percent"] = "Do 5% powyżej",
+            ["ui.stockingCap.above10Percent"] = "Do 10% powyżej",
         };
         private static readonly Dictionary<string, string> BrazilianPortuguese = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: recursos",
-            ["ui.intro"] = "Cada opção vale imediatamente e é salva com o jogo. Pressione F8 de novo para fechar.",
+            ["ui.intro"] = "Cada opção é salva de forma global para todos os saves. Abra o ícone de engrenagem da gestão de mods para alterar, restaurar ou aplicar as configurações.",
             ["ui.enableAll"] = "Ativar tudo",
             ["ui.disableAll"] = "Desativar tudo",
             ["ui.groupVisitors"] = "Visitantes e telefone",
             ["ui.groupForecasts"] = "Previsões e destaque de itens",
             ["ui.groupAppraisal"] = "Avaliação e identidade",
+            ["ui.groupItems"] = "Itens e fabricação",
+            ["ui.groupTrade"] = "Comércio e balcão",
             ["feature.VisitorPriority"] = "Priorizar fornecedores e Odin na próxima abertura",
             ["feature.AppointmentDeduplication"] = "Unir compromissos duplicados, mantendo o mais cedo",
             ["feature.PhoneCooldownReset"] = "Limpar recargas do telefone com um clique",
@@ -229,16 +319,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Marcadores de qualidade das bagas brilhantes avaliadas",
             ["feature.MagnifierAugDetection"] = "Detecção de humanos aprimorados na lupa e motivos",
             ["feature.ArrivalIdentityAlert"] = "Alertas de chegada de clientes aprimorados e procurados",
+            ["feature.AmmoManufacturing"] = "Fabricação de munição",
+            ["feature.OneClickStocking"] = "Reposição em um clique",
+            ["feature.TradeProfitRow"] = "Linha de lucro",
+            ["ui.stockingBudgetAllowance"] = "Limite de valor da reposição em um clique",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Usado apenas quando a reposição em um clique está ligada. O total oficial após a colocação pode chegar ao limite escolhido, arredondado para baixo.",
+            ["ui.stockingCap.atOrBelowBudget"] = "Não acima do orçamento do cliente",
+            ["ui.stockingCap.above1Percent"] = "Até 1% acima",
+            ["ui.stockingCap.above5Percent"] = "Até 5% acima",
+            ["ui.stockingCap.above10Percent"] = "Até 10% acima",
         };
         private static readonly Dictionary<string, string> Korean = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: 기능 설정",
-            ["ui.intro"] = "각 항목은 즉시 적용되며 저장 데이터에 보관됩니다. F8을 다시 누르면 닫힙니다.",
+            ["ui.intro"] = "각 항목은 모든 저장 파일에 공통으로 저장됩니다. 모드 관리의 톱니바퀴에서 설정을 변경하거나 기본값으로 되돌리거나 적용할 수 있습니다.",
             ["ui.enableAll"] = "모두 켜기",
             ["ui.disableAll"] = "모두 끄기",
             ["ui.groupVisitors"] = "방문객과 전화",
             ["ui.groupForecasts"] = "예측과 아이템 강조",
             ["ui.groupAppraisal"] = "감정과 신원 알림",
+            ["ui.groupItems"] = "아이템과 제조",
+            ["ui.groupTrade"] = "거래와 카운터",
             ["feature.VisitorPriority"] = "다음 개점 시 공급업체와 오딘 우선",
             ["feature.AppointmentDeduplication"] = "중복 예약을 합치고 가장 이른 시간을 유지",
             ["feature.PhoneCooldownReset"] = "전화 재사용 시간 원클릭 초기화",
@@ -254,16 +355,27 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "감정한 형광베리 품질 표시",
             ["feature.MagnifierAugDetection"] = "확대경 개조 인간 감지와 이유",
             ["feature.ArrivalIdentityAlert"] = "개조·수배 고객 방문 알림",
+            ["feature.AmmoManufacturing"] = "탄약 제조",
+            ["feature.OneClickStocking"] = "원클릭 진열",
+            ["feature.TradeProfitRow"] = "거래 이익란",
+            ["ui.stockingBudgetAllowance"] = "원클릭 진열 총액 한도",
+            ["ui.stockingBudgetAllowance.tooltip"] = "원클릭 진열이 켜져 있을 때만 적용됩니다. 진열 후 공식 합계는 내린 선택한 한도까지 도달할 수 있습니다.",
+            ["ui.stockingCap.atOrBelowBudget"] = "고객 예산 이하",
+            ["ui.stockingCap.above1Percent"] = "1% 초과까지",
+            ["ui.stockingCap.above5Percent"] = "5% 초과까지",
+            ["ui.stockingCap.above10Percent"] = "10% 초과까지",
         };
         private static readonly Dictionary<string, string> Italian = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ui.title"] = "Next Opening: funzioni",
-            ["ui.intro"] = "Ogni opzione si applica subito e viene salvata con la partita. Premi di nuovo F8 per chiudere.",
+            ["ui.intro"] = "Ogni opzione viene salvata in modo globale per tutti i salvataggi. Apri l’ingranaggio nella gestione delle mod per modificare, ripristinare o applicare le impostazioni.",
             ["ui.enableAll"] = "Attiva tutto",
             ["ui.disableAll"] = "Disattiva tutto",
             ["ui.groupVisitors"] = "Visitatori e telefono",
             ["ui.groupForecasts"] = "Previsioni ed evidenziazione oggetti",
             ["ui.groupAppraisal"] = "Perizia e identità",
+            ["ui.groupItems"] = "Oggetti e produzione",
+            ["ui.groupTrade"] = "Commercio e bancone",
             ["feature.VisitorPriority"] = "Dai priorità a fornitori e Odin alla prossima apertura",
             ["feature.AppointmentDeduplication"] = "Unisci gli appuntamenti duplicati, tenendo il più precoce",
             ["feature.PhoneCooldownReset"] = "Azzera i tempi di attesa del telefono con un clic",
@@ -279,6 +391,15 @@ namespace NextOpeningVisitors
             ["feature.BerryQualityMarker"] = "Contrassegni di qualità delle bacche luminose periziate",
             ["feature.MagnifierAugDetection"] = "Rilevamento di umani potenziati con la lente e motivi",
             ["feature.ArrivalIdentityAlert"] = "Avvisi di arrivo di clienti potenziati e ricercati",
+            ["feature.AmmoManufacturing"] = "Produzione di munizioni",
+            ["feature.OneClickStocking"] = "Rifornimento con un clic",
+            ["feature.TradeProfitRow"] = "Riga del profitto",
+            ["ui.stockingBudgetAllowance"] = "Limite di valore del rifornimento con un clic",
+            ["ui.stockingBudgetAllowance.tooltip"] = "Si usa solo quando il rifornimento con un clic è attivo. Il totale ufficiale dopo il piazzamento può raggiungere il tetto scelto, arrotondato per difetto.",
+            ["ui.stockingCap.atOrBelowBudget"] = "Non superiore al budget del cliente",
+            ["ui.stockingCap.above1Percent"] = "Fino all’1% in più",
+            ["ui.stockingCap.above5Percent"] = "Fino al 5% in più",
+            ["ui.stockingCap.above10Percent"] = "Fino al 10% in più",
         };
 
         private static readonly Dictionary<string, Dictionary<string, string>> Tables =
@@ -312,6 +433,63 @@ namespace NextOpeningVisitors
         internal static string Label(ModFeature feature, string localeCode)
         {
             return Get("feature." + feature, localeCode);
+        }
+
+        internal const string StockingAllowanceLabelKey = "ui.stockingBudgetAllowance";
+        internal const string StockingAllowanceTooltipKey = "ui.stockingBudgetAllowance.tooltip";
+
+        internal static readonly string[] StockingCapChoiceKeys =
+        {
+            "ui.stockingCap.atOrBelowBudget",
+            "ui.stockingCap.above1Percent",
+            "ui.stockingCap.above5Percent",
+            "ui.stockingCap.above10Percent"
+        };
+
+        internal static readonly StockingBudgetAllowance[] StockingCapChoiceOrder =
+        {
+            StockingBudgetAllowance.AtOrBelowBudget,
+            StockingBudgetAllowance.Above1Percent,
+            StockingBudgetAllowance.Above5Percent,
+            StockingBudgetAllowance.Above10Percent
+        };
+
+        internal static string[] StockingCapChoices(string localeCode)
+        {
+            var choices = new string[StockingCapChoiceKeys.Length];
+            for (int i = 0; i < StockingCapChoiceKeys.Length; i++)
+                choices[i] = Get(StockingCapChoiceKeys[i], localeCode);
+            return choices;
+        }
+
+        internal static string StockingCapChoice(StockingBudgetAllowance allowance, string localeCode)
+        {
+            for (int i = 0; i < StockingCapChoiceOrder.Length; i++)
+            {
+                if (StockingCapChoiceOrder[i] == allowance)
+                    return Get(StockingCapChoiceKeys[i], localeCode);
+            }
+            return Get(StockingCapChoiceKeys[0], localeCode);
+        }
+
+        internal static bool TryMatchStockingCapLabel(string text, out StockingBudgetAllowance allowance)
+        {
+            allowance = StockingBudgetAllowance.AtOrBelowBudget;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            string trimmed = text.Trim();
+            foreach (Dictionary<string, string> table in Tables.Values)
+            {
+                for (int i = 0; i < StockingCapChoiceKeys.Length; i++)
+                {
+                    if (table.TryGetValue(StockingCapChoiceKeys[i], out string? label) &&
+                        string.Equals(label, trimmed, StringComparison.Ordinal))
+                    {
+                        allowance = StockingCapChoiceOrder[i];
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 }

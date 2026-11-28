@@ -36,7 +36,7 @@
 `NextOpeningVisitorsMod` 负责：
 
 - `Init(ModManifest)`：创建 `ModLog`；
-- `OnEnable()`：注册“夜猫子”开局特性，启用 Mod 总开关并按当前设置启停各功能，订阅 `OnGameLoadedLate`、`OnNewGameStarted`、`OnWakingUpLate`，记录 `v1.7.0` 初始化日志；
+- `OnEnable()`：注册“夜猫子”开局特性，启用 Mod 总开关，通过官方 `ModHelper.GetConfig` 登记全局功能开关并按其值启停各功能（含是否登记弹药物品），订阅 `OnGameLoadedLate`、`OnNewGameStarted`、`OnWakingUpLate`，记录 `v1.7.5` 初始化日志；
 - `OnDisable()`：先停用并注销“夜猫子”，再使全部功能判断失效并清理各 UI、宿主和自动电话，随后退订事件并记录日志；
 - 读档与新档事件：加载对应存档的独立功能设置并应用，再恢复自动服务和荧光莓鉴定记录。“夜猫子”直接读取原生开局特性和地点状态，不另设读档恢复步骤。
 
@@ -45,7 +45,7 @@
 | 领域 | 目标／事件 | 功能手册 |
 | --- | --- | --- |
 | 夜猫子特性与外出 | `ModHelper.AddStartingPerk`、`StoreDoor.OnClick / GetTooltip`、`MapUIManager.Travel`、`TransitUI.BuildCard / Select` | [夜猫子](features/night-owl.md) |
-| F8 功能列表 | `FeatureSettingsInputHandler`、`InputActionManager`、原生滚动窗口与独立开关 | [功能开关](features/feature-settings.md) |
+| 模组管理齿轮设置 | 官方 `ModConfig` / `ModConfigWindow` 与 16 项全局独立开关 | [功能开关](features/feature-settings.md) |
 | 访客队列 | `PlayerStore.HandleFutureClientQueue` Prefix／Postfix | [访客调度](features/visitor-scheduling.md) |
 | 电话冷却按钮 | `PhoneUIManager.OpenUI` Postfix | [电话冷却清除](features/phone-cooldown.md) |
 | 电话文案 | `LocHelper.GetLocalizedDialoguePhone` Postfix | [电话本地化](features/phone-localization.md) |
@@ -55,6 +55,8 @@
 | 物品高亮 | `GameItemElement.Validate`、`DemandHighlightHost.Update` | [需求与盘查高亮](features/demand-highlight.md) |
 | 自动鉴定与荧光莓标志 | `InspectionUIManager.OnInspectItem / HandleInsBerry`、`GameItemElement.Validate`、读档／新档事件、`BerryQualityHost.Update` | [自动鉴定](features/appraisal-assistant.md) |
 | 改造人检测 | `StoreUIManager.Enter/ExitMagnifyingMode` Postfix | [改造人检测](features/aug-detection.md) |
+| 弹药、火药、打印芯片与弹药盒 | `OnModItemDirectoryInit`、打印机完成物品与货表窄补丁 | [弹药与火药](features/ammo-gunpowder.md) |
+| 一键上货与交易利润栏 | `NegociationUIManager.BuildBuying` / `Rebuild` 窄补丁，只读利润计算与官方柜台移动 | [一键上货与利润栏](features/one-click-stocking-and-profit.md) |
 
 对称清理原则：
 
@@ -68,7 +70,7 @@
 ## 4. 公共本地化与失败策略
 
 支持语言：`en`、`zh`、`ja`、`de`、`ru`、`fr`、`es`、`pl`、`ptBR`、`ko`、`it`。语言规范化忽略 `-` 与 `_`，中文区域代码归入 `zh`，葡萄牙语归入 `ptBR`，未知语言回退英文。各功能的 key、参数和特殊回退规则记录在对应手册。
-鉴定详情、到店提醒和 F8 功能开关现已使用同一套 11 语表与回退规则。这些表是在 1.6.2 发布后于当前工作区补全的，尚未随 Workshop 更新发布，游戏内 11 语布局仍未验收。
+鉴定详情、到店提醒和功能开关现已使用同一套 11 语表与回退规则。这些表是在 1.6.2 发布后于当前工作区补全的，尚未随 Workshop 更新发布，游戏内 11 语布局仍未验收。
 
 通用失败原则：
 
@@ -115,7 +117,7 @@ python Modding/NextOpeningVisitors/build.py
 python Modding/NextOpeningVisitors/run_scan.py
 ```
 
-`run_tests.py` 每次重新编译纯规则测试；测试宿主使用 .NET 8 引用包，但 Mod 运行时仍为 `.NET Standard 2.1`。`build.py` 编译全部 `src/*.cs` 与程序集信息，生成 DLL 和开发用 PDB，再把 DLL 与清单安装到 `Mods/NextOpeningVisitors/`。它不会自动更新 `release/` 或上传 Workshop。必须先构建再扫描，确保扫描最新 DLL。
+`run_tests.py` 每次重新编译纯规则测试；测试宿主使用 .NET 8 引用包，但 Mod 运行时仍为 `.NET Standard 2.1`。`build.py` 递归编译全部 `src/**/*.cs` 与程序集信息，生成 DLL 和开发用 PDB，再把 DLL、清单和 `Textures/` 安装到 `Mods/NextOpeningVisitors/`。游戏可能锁住安装 DLL 时，可加 `--no-install` 只构建。它不会自动更新 `release/` 或上传 Workshop。必须先构建再扫描，确保扫描最新 DLL。
 
 当前实际结果只见[当前验证记录](validation/current.md)。
 
@@ -129,7 +131,7 @@ python Modding/NextOpeningVisitors/run_scan.py
 
 游戏内 F8 可查看 Mod／调试日志，程序集或初始化错误还应检查 `Player.log`。本地与 Workshop 不应同时加载两份副本。
 
-访客与冷却使用原版字段；自动服务另使用自定义 `NetworkUpgrade` 和 `PlayerStore.ModData()`，具体键见功能手册。荧光莓鉴定标志按物品 `uniqueId` 保存品质记录，13 项功能开关另存关闭的功能 ID，均通过 `PlayerStore.ModData()` 随各存档保存；其余高亮、预测、鉴定详情和改造人检测不新增存档数据。卸载 Mod 不会自动恢复已经写入存档的预约、冷却、现金、罪案、鉴定记录或功能设置字段，升级和回滚前应备份存档。
+访客与冷却使用原版字段；自动服务另使用自定义 `NetworkUpgrade` 和 `PlayerStore.ModData()`，具体键见功能手册。荧光莓鉴定标志按物品 `uniqueId` 保存品质记录，仍通过 `PlayerStore.ModData()` 随各存档保存。16 项功能开关改为官方全局 `ModConfig`（`ModConfigs/nextopeningvisitors.json`），对所有存档生效；旧的每档 `feature_settings.v1` 键会被忽略且不再写入。其余高亮、预测、鉴定详情和改造人检测不新增存档数据。卸载 Mod 不会自动恢复已经写入存档的预约、冷却、现金、罪案、鉴定记录或功能设置字段，升级和回滚前应备份存档。
 
 其他修改相同交易、日结、电话、调查、物品或客户规则的 Mod 可能改变补丁顺序或使预测与真实结果不一致。测试高亮和鉴定功能前，应停用 `ClientDemandHighlight` 与 `AppraisalAssistant` 并重启，避免重复注入；不要修改第三方 Mod 文件。
 
@@ -140,10 +142,11 @@ python Modding/NextOpeningVisitors/run_scan.py
 ```text
 NextOpeningVisitors/
 ├─ manifest.xml
-└─ NextOpeningVisitors.dll
+├─ NextOpeningVisitors.dll
+└─ Textures/Items/*.png
 ```
 
-不得打入游戏原始程序集、反编译源码或资源、`analysis/`、`tests/`、`build/`、PDB、日志、缓存、本地配置或上传工具状态。
+1.7.2 起必须包含 `Textures/Items/`（20 张新增物品图及既有夜猫子图标）。不得打入游戏原始程序集、反编译源码或资源、`analysis/`、`tests/`、`build/`、PDB、日志、缓存、本地配置、预览对照图或上传工具状态。
 
 更新版本时至少同步：
 
@@ -152,6 +155,6 @@ NextOpeningVisitors/
 3. `NextOpeningVisitorsMod.cs` 的初始化日志版本；
 4. 受影响的功能手册与[当前验证记录](validation/current.md)；
 5. Workshop 玩家功能与兼容性说明；
-6. `release/NextOpeningVisitors/` 中的清单和 DLL。
+6. `release/NextOpeningVisitors/` 中的清单、DLL 和 `Textures/Items/`。
 
 保持 `manifest.xml` 的 `ID` 为 `nextopeningvisitors`，不要因版本更新更换 Mod 身份或新建重复 Workshop 项目。既有 Workshop 项目 ID 为 `3829299781`；发布状态和实际上传结果以对应版本记录为准，不从本地构建推断远程已更新。

@@ -16,18 +16,23 @@ namespace NextOpeningVisitors
         {
             NightOwlController.Register();
             FeatureSettings.SetModActive(true);
+            FeatureSettings.RegisterConfig();
+            AmmoItemRegistration.EnsureDirectoryHook();
             FeatureSettings.ApplyAll();
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Probably Managed / 经营有方 v1.7.1");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.7.5");
         }
 
         public void OnDisable()
         {
             NightOwlController.Unregister();
+            AmmoItemRegistration.Release();
             FeatureSettings.SetModActive(false);
             FeatureSettings.ApplyAll();
+            TradeTabletUI.Cleanup();
+            LockForSaleMenu.Cleanup();
             ModHook.OnGameLoadedLate -= HandleGameLoaded;
             ModHook.OnNewGameStarted -= HandleNewGame;
             ModHook.OnWakingUpLate -= AutoEvidenceCallController.OnWakingUp;
@@ -36,16 +41,18 @@ namespace NextOpeningVisitors
 
         private static void HandleGameLoaded()
         {
-            FeatureSettings.LoadState();
+            FeatureSettings.IgnoreLegacySaveData();
             FeatureSettings.ApplyAll();
+            LockForSaleStore.Reload();
             AutoEvidenceCallController.OnGameLoaded();
             BerryQualityUI.OnGameLoaded();
         }
 
         private static void HandleNewGame(string scenarioId)
         {
-            FeatureSettings.LoadState();
+            FeatureSettings.IgnoreLegacySaveData();
             FeatureSettings.ApplyAll();
+            LockForSaleStore.Reload();
             AutoEvidenceCallController.OnNewGame();
             BerryQualityUI.OnGameLoaded();
         }

@@ -20,7 +20,10 @@ namespace NextOpeningVisitors
         AppraisalDetails = 11,
         BerryQualityMarker = 12,
         MagnifierAugDetection = 13,
-        ArrivalIdentityAlert = 14
+        ArrivalIdentityAlert = 14,
+        AmmoManufacturing = 15,
+        OneClickStocking = 16,
+        TradeProfitRow = 17
     }
 
     internal static class FeatureCatalog
@@ -39,7 +42,10 @@ namespace NextOpeningVisitors
             ModFeature.AppraisalDetails,
             ModFeature.BerryQualityMarker,
             ModFeature.MagnifierAugDetection,
-            ModFeature.ArrivalIdentityAlert
+            ModFeature.ArrivalIdentityAlert,
+            ModFeature.AmmoManufacturing,
+            ModFeature.OneClickStocking,
+            ModFeature.TradeProfitRow
         };
 
         internal static string Label(ModFeature feature, string localeCode)

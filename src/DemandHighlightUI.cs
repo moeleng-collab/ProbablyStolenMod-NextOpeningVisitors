@@ -25,6 +25,8 @@ namespace NextOpeningVisitors
         private static readonly List<GameItemElement> PruneBuffer = new List<GameItemElement>();
         private static readonly List<GameItemElement> ScanBuffer = new List<GameItemElement>();
         private static readonly HashSet<GameInventory> RootSet = new HashSet<GameInventory>();
+        private static readonly List<GameItem> OpenModdableGuns = new List<GameItem>();
+        private static readonly HashSet<GameItem> OpenGunVisited = new HashSet<GameItem>();
         private static DemandHighlightHost? _host;
         private static bool _enabled;
 
@@ -52,20 +54,30 @@ namespace NextOpeningVisitors
 
             PlayerStore? store = PlayerStore.Instance;
             EmporiumEntry? emporium = EmporiumEntry.Instance;
-            StoreClient? client = store?.currentClientInstance?.GetClientBlueprint();
-            if (store == null || emporium == null || client == null)
+            if (store == null || emporium == null)
             {
                 HideAll();
                 return;
             }
 
-            bool inspection = FeatureSettings.IsEnabled(ModFeature.SecurityInspectionHighlight) &&
+            StoreClient? client = store.currentClientInstance?.GetClientBlueprint();
+            bool inspection = client != null &&
+                FeatureSettings.IsEnabled(ModFeature.SecurityInspectionHighlight) &&
                 client.clientIntent == StoreClient.ClientIntent.INSPECTION;
-            bool gunsmith = FeatureSettings.IsEnabled(ModFeature.GunsmithHighlight) &&
+            bool gunsmith = client != null &&
+                FeatureSettings.IsEnabled(ModFeature.GunsmithHighlight) &&
                 DemandHighlightRules.IsGunsmithOrder(
                     client.clientIntent == StoreClient.ClientIntent.GUNSMITH, client.gunOrderData != null);
-            bool buying = FeatureSettings.IsEnabled(ModFeature.CustomerDemandHighlight) && client.IsClientBuying();
-            if (!inspection && !gunsmith && !buying)
+            bool buying = client != null &&
+                FeatureSettings.IsEnabled(ModFeature.CustomerDemandHighlight) && client.IsClientBuying();
+            RefreshOpenModdableGuns(emporium);
+            bool panelParts = DemandHighlightRules.ShouldHighlightOpenPanelParts(
+                FeatureSettings.IsEnabled(ModFeature.GunsmithHighlight),
+                inspection, gunsmith, OpenModdableGuns.Count > 0);
+            if (!DemandHighlightRules.ShouldScanHighlights(
+                true, inspection, gunsmith, buying,
+                FeatureSettings.IsEnabled(ModFeature.GunsmithHighlight),
+                OpenModdableGuns.Count > 0))
             {
                 HideAll();
                 return;
@@ -79,7 +91,7 @@ namespace NextOpeningVisitors
             AddRoot(emporium.backInvinvElement, inspection, true);
             AddRoot(emporium.showcaseElement, inspection, true);
             AddRoot(emporium.hiddenElement, inspection, true);
-            if (DemandHighlightRules.ShouldInspectTrash(inspection, client.isLazyInspector))
+            if (inspection && DemandHighlightRules.ShouldInspectTrash(true, client!.isLazyInspector))
                 AddRoot(emporium.trashInvElement, true, true);
             AddRoot(emporium.backInvinvElementCounter, inspection, false);
             AddRoot(emporium.bazarLeftinvElement, inspection, false);
@@ -91,10 +103,10 @@ namespace NextOpeningVisitors
                 if (inspection && root == emporium.hiddenElement &&
                     (StorePoster.Instance == null || !StorePoster.Instance.isPulled)) continue;
                 foreach (GameItem item in root.childItems)
-                    EvaluateTree(item, client, inspection, gunsmith, 0, visited, levels);
+                    EvaluateTree(item, client, inspection, gunsmith, buying, panelParts, 0, visited, levels);
             }
 
-            if (gunsmith)
+            if (DemandHighlightRules.ShouldUseGunsmithItemScanRange(gunsmith, panelParts))
             {
                 // Printed guns can remain in a machine output inventory outside the shop roots.
                 ScanBuffer.Clear();
@@ -103,7 +115,7 @@ namespace NextOpeningVisitors
                 foreach (GameItemElement element in ScanBuffer)
                 {
                     if (element == null || visited.Contains(element) || !GeneralHelper.IsItemOwned(element)) continue;
-                    EvaluateTree(element, client, false, true, 0, visited, levels);
+                    EvaluateTree(element, client, false, gunsmith, buying, panelParts, 0, visited, levels);
                 }
                 ScanBuffer.Clear();
             }
@@ -121,8 +133,9 @@ namespace NextOpeningVisitors
             if (root != null && (!inspection || nativeInspectionRoot)) RootSet.Add(root);
         }
 
-        private static DemandHighlightLevel EvaluateTree(GameItem? item, StoreClient client, bool inspection, bool gunsmith,
-            int depth, HashSet<GameItem> visited, Dictionary<GameItem, DemandHighlightLevel> levels)
+        private static DemandHighlightLevel EvaluateTree(GameItem? item, StoreClient? client, bool inspection, bool gunsmith,
+            bool buying, bool panelParts, int depth, HashSet<GameItem> visited,
+            Dictionary<GameItem, DemandHighlightLevel> levels)
         {
             if (item == null || depth > DemandHighlightRules.MaximumDepth || !visited.Add(item))
                 return DemandHighlightLevel.None;
@@ -135,9 +148,19 @@ namespace NextOpeningVisitors
                 return DemandHighlightLevel.None;
             }
 
-            bool matches = inspection
-                ? IsInspectable(item)
-                : gunsmith ? IsGunsmithDemand(client, item) : client.IsClientBuyingThisItem(item, true);
+            bool matches;
+            if (inspection)
+                matches = IsInspectable(item);
+            else
+            {
+                matches = false;
+                if (gunsmith && client != null) matches = IsGunsmithDemand(client, item);
+                if (buying && client != null)
+                    matches = DemandHighlightRules.UnionBuyingWithPanel(
+                        matches, client.IsClientBuyingThisItem(item, true));
+                if (panelParts)
+                    matches = DemandHighlightRules.UnionBuyingWithPanel(matches, IsOpenPanelInstallablePart(item));
+            }
             DemandHighlightLevel result = DemandHighlightRules.Classify(matches,
                 StolenHelper.IsStolenItem(item), ContrabandHelper.IsContraband(item));
 
@@ -146,7 +169,7 @@ namespace NextOpeningVisitors
             {
                 foreach (GameItem child in GraphUtils.FindChildrenType<GameItem>(item))
                     result = DemandHighlightRules.Merge(result,
-                        EvaluateTree(child, client, inspection, gunsmith, depth + 1, visited, levels));
+                        EvaluateTree(child, client, inspection, gunsmith, buying, panelParts, depth + 1, visited, levels));
             }
 
             levels[item] = result;
@@ -183,8 +206,95 @@ namespace NextOpeningVisitors
             GunOrderData? order = client.gunOrderData;
             if (order == null || !item.IsTag("WEAPON_MOD_TAG")) return false;
             GameItem? orderGun = GunOrderData.ResolveOrderGun();
-            return MatchesAnyRequirement(item, order.mandatoryRequirements, orderGun) ||
-                MatchesAnyRequirement(item, order.bonusRequirements, orderGun);
+            bool installed = IsInstalledOnGun(item, orderGun);
+            bool compatible = CanOfficiallyInstall(orderGun, item);
+            bool anyMandatoryUnmet = HasUnmetMandatory(order, orderGun);
+            bool matchesMandatory = MatchesAnyRequirement(item, order.mandatoryRequirements, orderGun);
+            return DemandHighlightRules.ShouldHighlightGunsmithPart(
+                true, orderGun != null, compatible, installed, anyMandatoryUnmet, matchesMandatory);
+        }
+
+        private static bool HasUnmetMandatory(GunOrderData order, GameItem? orderGun)
+        {
+            if (order.mandatoryRequirements == null) return false;
+            foreach (GunOrderRequirement requirement in order.mandatoryRequirements)
+            {
+                if (requirement == null) continue;
+                bool requirementMet = orderGun != null && requirement.IsMet(orderGun);
+                if (DemandHighlightRules.IsGunsmithRequirementPending(requirementMet)) return true;
+            }
+            return false;
+        }
+
+        private static bool IsOpenModdableGun(GameItem? item)
+        {
+            if (item == null || !item.IsTag("ADV_GUN_TAG") || !item.IsGameItemType("MODDABLE")) return false;
+            PixelWindow? window = item.contentWindow;
+            return window != null && window.IsVisible();
+        }
+
+        private static void RefreshOpenModdableGuns(EmporiumEntry emporium)
+        {
+            OpenModdableGuns.Clear();
+            OpenGunVisited.Clear();
+            foreach (GameItemElement element in Frames.Keys)
+                CollectOpenModdableGun(element);
+            CollectOpenFromInventory(emporium.invElement, 0);
+            CollectOpenFromInventory(emporium.frontInvinvElement, 0);
+            CollectOpenFromInventory(emporium.backInvinvElement, 0);
+            CollectOpenFromInventory(emporium.showcaseElement, 0);
+            CollectOpenFromInventory(emporium.hiddenElement, 0);
+            CollectOpenFromInventory(emporium.backInvinvElementCounter, 0);
+            CollectOpenFromInventory(emporium.bazarLeftinvElement, 0);
+            CollectOpenFromInventory(emporium.soldElement, 0);
+            OpenGunVisited.Clear();
+        }
+
+        private static void CollectOpenFromInventory(GameInventory? root, int depth)
+        {
+            if (root == null || root.childItems == null) return;
+            foreach (GameItem item in root.childItems)
+                CollectOpenModdableTree(item, depth);
+        }
+
+        private static void CollectOpenModdableTree(GameItem? item, int depth)
+        {
+            if (item == null || depth > DemandHighlightRules.MaximumDepth || !OpenGunVisited.Add(item)) return;
+            CollectOpenModdableGun(item);
+            foreach (GameItem child in GraphUtils.FindChildrenType<GameItem>(item))
+                CollectOpenModdableTree(child, depth + 1);
+        }
+
+        private static void CollectOpenModdableGun(GameItem? item)
+        {
+            if (!IsOpenModdableGun(item) || item == null || OpenModdableGuns.Contains(item)) return;
+            OpenModdableGuns.Add(item);
+        }
+
+        private static bool IsInstalledOnGun(GameItem part, GameItem? gun)
+        {
+            if (gun == null || part == null) return false;
+            GameItem? parent = GraphUtils.FindParentType<GameItem>(part);
+            return parent == gun;
+        }
+
+        private static bool CanOfficiallyInstall(GameItem? gun, GameItem part)
+        {
+            if (gun == null || part == null) return false;
+            return gun.TryFindOneValidInventorySlot(part) != null;
+        }
+
+        private static bool IsOpenPanelInstallablePart(GameItem item)
+        {
+            if (!item.IsTag("WEAPON_MOD_TAG")) return false;
+            bool installed = false;
+            bool installable = false;
+            foreach (GameItem gun in OpenModdableGuns)
+            {
+                if (IsInstalledOnGun(item, gun)) installed = true;
+                else if (CanOfficiallyInstall(gun, item)) installable = true;
+            }
+            return DemandHighlightRules.MatchesOpenPanelPart(true, installed, installable);
         }
 
         private static bool MatchesAnyRequirement(GameItem item, List<GunOrderRequirement>? requirements,
@@ -299,6 +409,8 @@ namespace NextOpeningVisitors
             foreach (DemandHighlightFrame frame in Frames.Values) frame.Destroy();
             Frames.Clear();
             RootSet.Clear();
+            OpenModdableGuns.Clear();
+            OpenGunVisited.Clear();
             PruneBuffer.Clear();
             ScanBuffer.Clear();
         }
@@ -345,9 +457,8 @@ namespace NextOpeningVisitors
     internal sealed class DemandHighlightFrame
     {
         private readonly GameItemElement _element;
-        private readonly TreeNodeRender[] _real = new TreeNodeRender[4];
-        private readonly TreeNodeRender[] _fake = new TreeNodeRender[4];
-        private bool _created;
+        private readonly List<TreeNodeRender> _real = new List<TreeNodeRender>();
+        private readonly List<TreeNodeRender> _fake = new List<TreeNodeRender>();
 
         internal DemandHighlightFrame(GameItemElement element)
         {
@@ -357,83 +468,123 @@ namespace NextOpeningVisitors
         internal void Apply(DemandHighlightLevel level)
         {
             if (_element == null || _element.middle == null) return;
-            if (level != DemandHighlightLevel.None) EnsureCreated();
-            if (!_created) return;
 
-            // HideAll must also be safe during scene/UI transitions. Hiding a frame does not
-            // require a grid size, and UISettings.current is allowed to be unavailable here.
             var settings = UISettings.current;
             Color color = GetColor(level);
-            float width = settings == null ? 1f : DemandHighlightRules.BorderWidth(settings.gridSize);
+            float thickness = settings == null ? 1f : DemandHighlightRules.BorderWidth(settings.gridSize);
             bool visible = settings != null && level != DemandHighlightLevel.None && _element.unitCount > 0;
             bool fakeVisible = visible && _element.fakeBackground != null &&
                 _element.fakeBackground.image != null && _element.fakeBackground.image.enabled;
-            for (int i = 0; i < 4; i++)
+
+            List<HighlightEdge> edges = visible
+                ? ReadExternalEdges(_element)
+                : new List<HighlightEdge>();
+            if (edges.Count == 0) visible = false;
+
+            if (visible)
             {
-                ApplyNode(_real[i], color, width, visible);
-                ApplyNode(_fake[i], color, width, fakeVisible);
+                if (_element.middle == null || _element.fakeMiddle == null) return;
+                EnsurePool(_real, _element.middle, edges.Count);
+                EnsurePool(_fake, _element.fakeMiddle, edges.Count);
             }
+
+            int gridSize = settings == null ? 0 : settings.gridSize;
+            ApplyPool(_real, edges, gridSize, thickness, color, visible);
+            ApplyPool(_fake, edges, gridSize, thickness, color, visible && fakeVisible);
         }
 
-        private void EnsureCreated()
+        private static List<HighlightEdge> ReadExternalEdges(GameItemElement element)
         {
-            if (_created || _element.rotator == null || _element.fakeRotator == null) return;
-            for (int i = 0; i < 4; i++)
+            GridShape? shape = element.modifiedShape ?? element.shape;
+            if (shape == null) return new List<HighlightEdge>();
+            int width = shape.maxX - shape.minX + 1;
+            int height = shape.maxY - shape.minY + 1;
+            if (width <= 0 || height <= 0) return new List<HighlightEdge>();
+            byte[] data = new byte[width * height];
+            int minX = shape.minX;
+            int minY = shape.minY;
+            for (int y = 0; y < height; y++)
             {
-                // Both placed items and drag previews rotate these nodes, so the frame follows them.
-                _real[i] = CreateNode(_element.rotator, i);
-                _fake[i] = CreateNode(_element.fakeRotator, i);
+                for (int x = 0; x < width; x++)
+                {
+                    data[y * width + x] = shape.Get(minX + x, minY + y);
+                }
             }
-            _created = true;
+            return DemandHighlightShapeRules.ExternalEdges(width, height, data);
         }
 
-        private static TreeNodeRender CreateNode(TreeNodeRender parent, int edge)
+        private static void EnsurePool(List<TreeNodeRender> pool, TreeNodeRender parent, int needed)
+        {
+            while (pool.Count < needed)
+                pool.Add(CreateEdgeNode(parent, pool.Count));
+        }
+
+        private static TreeNodeRender CreateEdgeNode(TreeNodeRender parent, int index)
         {
             TreeNodeRender node = TreeNodeRender.Instantiate().SetParent(parent);
-            node.gameObject.name = "NextOpeningVisitors.DemandHighlight." + edge;
+            node.gameObject.name = "NextOpeningVisitors.DemandHighlight." + index;
             node.image.sprite = null;
             node.image.raycastTarget = false;
             node.image.enabled = false;
             RectTransform rect = node.rectTransform;
-            switch (edge)
-            {
-                case 0:
-                    rect.anchorMin = new Vector2(0f, 1f);
-                    rect.anchorMax = new Vector2(1f, 1f);
-                    rect.pivot = new Vector2(0.5f, 1f);
-                    break;
-                case 1:
-                    rect.anchorMin = new Vector2(0f, 0f);
-                    rect.anchorMax = new Vector2(1f, 0f);
-                    rect.pivot = new Vector2(0.5f, 0f);
-                    break;
-                case 2:
-                    rect.anchorMin = new Vector2(0f, 0f);
-                    rect.anchorMax = new Vector2(0f, 1f);
-                    rect.pivot = new Vector2(0f, 0.5f);
-                    break;
-                default:
-                    rect.anchorMin = new Vector2(1f, 0f);
-                    rect.anchorMax = new Vector2(1f, 1f);
-                    rect.pivot = new Vector2(1f, 0.5f);
-                    break;
-            }
+            // Same local space as official pin overlays on middle / fakeMiddle.
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
             rect.anchoredPosition = Vector2.zero;
             rect.SetAsLastSibling();
             return node;
         }
 
-        private static void ApplyNode(TreeNodeRender node, Color color, float width, bool visible)
+        private static void ApplyPool(List<TreeNodeRender> pool, List<HighlightEdge> edges,
+            int gridSize, float thickness, Color color, bool visible)
         {
-            if (node == null || node.image == null || node.rectTransform == null) return;
-            int edge = node.gameObject.name.EndsWith(".0", StringComparison.Ordinal) ? 0
-                : node.gameObject.name.EndsWith(".1", StringComparison.Ordinal) ? 1
-                : node.gameObject.name.EndsWith(".2", StringComparison.Ordinal) ? 2 : 3;
-            node.rectTransform.sizeDelta = edge < 2
-                ? new Vector2(0f, width)
-                : new Vector2(width, edge == 2 || edge == 3 ? -2f * width : 0f);
+            int shown = visible ? edges.Count : 0;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                TreeNodeRender node = pool[i];
+                if (node == null || node.image == null || node.rectTransform == null) continue;
+                if (i >= shown)
+                {
+                    node.image.enabled = false;
+                    continue;
+                }
+                PlaceEdge(node, edges[i], gridSize, thickness, color);
+            }
+        }
+
+        private static void PlaceEdge(TreeNodeRender node, HighlightEdge edge, int gridSize, float thickness, Color color)
+        {
+            float cell = gridSize;
+            float t = thickness;
+            if (t < 1f) t = 1f;
+            if (t > cell) t = cell;
+            float inset = t * 2f < cell ? t : 0f;
+            float px = edge.X * cell;
+            float py = -edge.Y * cell;
+            RectTransform rect = node.rectTransform;
+            switch (edge.Side)
+            {
+                case HighlightEdgeSide.Top:
+                    rect.anchoredPosition = new Vector2(px, py);
+                    rect.sizeDelta = new Vector2(cell, t);
+                    break;
+                case HighlightEdgeSide.Bottom:
+                    rect.anchoredPosition = new Vector2(px, py - cell + t);
+                    rect.sizeDelta = new Vector2(cell, t);
+                    break;
+                case HighlightEdgeSide.Left:
+                    rect.anchoredPosition = new Vector2(px, py - inset);
+                    rect.sizeDelta = new Vector2(t, cell - 2f * inset);
+                    break;
+                default:
+                    rect.anchoredPosition = new Vector2(px + cell - t, py - inset);
+                    rect.sizeDelta = new Vector2(t, cell - 2f * inset);
+                    break;
+            }
+            rect.SetAsLastSibling();
             node.image.color = color;
-            node.image.enabled = visible;
+            node.image.enabled = true;
         }
 
         private static Color GetColor(DemandHighlightLevel level)
@@ -451,13 +602,13 @@ namespace NextOpeningVisitors
         {
             DestroyNodes(_real);
             DestroyNodes(_fake);
-            _created = false;
         }
 
-        private static void DestroyNodes(TreeNodeRender[] nodes)
+        private static void DestroyNodes(List<TreeNodeRender> nodes)
         {
             foreach (TreeNodeRender node in nodes)
                 if (node != null) UnityEngine.Object.Destroy(node.gameObject);
+            nodes.Clear();
         }
     }
 }

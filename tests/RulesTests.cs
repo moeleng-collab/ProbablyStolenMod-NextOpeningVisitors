@@ -26,11 +26,17 @@ internal static class RulesTests
         TestAutomaticAcceptanceRules();
         TestForecastLocalization();
         TestDemandHighlightRules();
+        DemandHighlightShapeTests.Run(Assert);
         TestAppraisalAssistantRules();
         TestFeatureSettingsState();
+        TestAmmoManufacturingToggle();
+        TestGlobalFeatureSettings();
+        OneClickStockingRulesTests.Run(Assert);
+        LockForSaleRulesTests.Run(Assert);
         TestAssistantLocalization();
         TestNightOwlRulesAndLocalization();
-        Console.WriteLine($"PASS: {_assertions} assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl and localization rules verified.");
+        AmmoItemRulesTests.Run(Assert);
+        Console.WriteLine($"PASS: {_assertions} assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.");
     }
 
     private static void TestNightOwlRulesAndLocalization()
@@ -503,6 +509,81 @@ internal static class RulesTests
         Assert(DemandHighlightRules.BorderWidth(48) == 3f, "Border uses the thinner grid-relative width");
         Assert(DemandHighlightRules.BorderWidth(64) == 4f, "Border scales with the native grid");
         Assert(DemandHighlightRules.BorderWidth(8) == 1f, "Border never becomes thinner than one unit");
+
+        Assert(!DemandHighlightRules.ShouldScanHighlights(false, false, false, false, true, true),
+            "Highlights do not scan when the store is unavailable");
+        Assert(DemandHighlightRules.ShouldScanHighlights(true, false, false, false, true, true),
+            "An open moddable gun panel keeps highlights scanning without a customer");
+        Assert(!DemandHighlightRules.ShouldScanHighlights(true, false, false, false, true, false),
+            "Without a customer or open panel the host hides all frames");
+        Assert(!DemandHighlightRules.ShouldScanHighlights(true, false, false, false, false, true),
+            "Open-panel part hints stay off when gunsmith highlighting is disabled");
+        Assert(DemandHighlightRules.ShouldScanHighlights(true, true, false, false, false, false),
+            "Inspection still scans without an open gun panel");
+        Assert(DemandHighlightRules.ShouldScanHighlights(true, false, false, true, false, false),
+            "Buying still scans without an open gun panel");
+
+        Assert(DemandHighlightRules.ShouldHighlightOpenPanelParts(true, false, false, true),
+            "Owned installable parts are highlighted when a moddable gun panel is open");
+        Assert(!DemandHighlightRules.ShouldHighlightOpenPanelParts(true, false, false, false),
+            "Closing every moddable gun panel clears panel-only part highlights");
+        Assert(!DemandHighlightRules.ShouldHighlightOpenPanelParts(true, true, false, true),
+            "Inspection stays exclusive and does not overlay panel part highlights");
+        Assert(!DemandHighlightRules.ShouldHighlightOpenPanelParts(true, false, true, true),
+            "A gunsmith customer does not spray empty-slot highlights from a different open gun");
+        Assert(!DemandHighlightRules.ShouldHighlightOpenPanelParts(false, false, false, true),
+            "Panel part highlights reuse the gunsmith feature flag");
+
+        Assert(DemandHighlightRules.ShouldUseGunsmithItemScanRange(true, false),
+            "Gunsmith orders keep the existing owned-item complement scan");
+        Assert(DemandHighlightRules.ShouldUseGunsmithItemScanRange(false, true),
+            "Open-panel part highlights use the same complement scan range");
+        Assert(!DemandHighlightRules.ShouldUseGunsmithItemScanRange(false, false),
+            "Ordinary buying and inspection keep their existing scan range");
+
+        Assert(DemandHighlightRules.MatchesOpenPanelPart(true, false, true),
+            "A free part that officially fits an empty open-panel slot is highlighted");
+        Assert(!DemandHighlightRules.MatchesOpenPanelPart(true, true, true),
+            "A part already sitting in an open gun slot is not suggested");
+        Assert(!DemandHighlightRules.MatchesOpenPanelPart(true, false, false),
+            "Filled or incompatible slots produce no panel part highlight");
+        Assert(!DemandHighlightRules.MatchesOpenPanelPart(false, false, true),
+            "Non-mod items are not treated as open-panel attachments");
+
+        Assert(!DemandHighlightRules.ShouldHighlightGunsmithPart(true, false, true, false, true, true),
+            "Gunsmith parts stay unhighlighted until the official order gun is resolved");
+        Assert(DemandHighlightRules.ShouldHighlightGunsmithPart(true, true, true, false, true, true),
+            "While mandatory requirements are unmet only pending mandatory-matching compatible parts are shown");
+        Assert(!DemandHighlightRules.ShouldHighlightGunsmithPart(true, true, true, false, true, false),
+            "Bonus-only or other usable parts wait until basic requirements are met");
+        Assert(!DemandHighlightRules.ShouldHighlightGunsmithPart(true, true, false, false, true, true),
+            "A pending mandatory part is not highlighted if it cannot officially install into an empty slot");
+        Assert(!DemandHighlightRules.ShouldHighlightGunsmithPart(true, true, true, true, true, true),
+            "Parts already installed on the resolved order gun are not suggested");
+        Assert(DemandHighlightRules.ShouldHighlightGunsmithPart(true, true, true, false, false, false),
+            "After mandatory requirements are met all remaining official empty-slot parts are shown");
+        Assert(!DemandHighlightRules.ShouldHighlightGunsmithPart(true, true, false, false, false, false),
+            "After mandatory requirements are met incompatible or filled-slot parts stay unhighlighted");
+        Assert(!DemandHighlightRules.ShouldHighlightGunsmithPart(false, true, true, false, false, false),
+            "Non-mod items still do not use the gunsmith part branch");
+
+        Assert(DemandHighlightRules.ShouldIncludeOpenPanelForCompatibility(false, false),
+            "Without a gunsmith customer every visible moddable panel is a compatibility target");
+        Assert(DemandHighlightRules.ShouldIncludeOpenPanelForCompatibility(true, true),
+            "A gunsmith customer's own open panel still uses the resolved order gun");
+        Assert(!DemandHighlightRules.ShouldIncludeOpenPanelForCompatibility(true, false),
+            "A different open gun is ignored while a gunsmith customer is present");
+
+        Assert(DemandHighlightRules.UnionBuyingWithPanel(true, false),
+            "Buying matches remain highlighted when a gun panel is also open");
+        Assert(DemandHighlightRules.UnionBuyingWithPanel(false, true),
+            "Installable open-panel parts union with buying highlights");
+        Assert(!DemandHighlightRules.UnionBuyingWithPanel(false, false),
+            "Unrelated items stay unhighlighted in the buying and panel union");
+        Assert(DemandHighlightRules.MatchesGunsmithWeapon(false, true, true),
+            "Custom-order advanced guns are still highlighted by caliber after the part-rule change");
+        Assert(!DemandHighlightRules.MatchesGunsmithWeapon(true, true, true),
+            "Service orders still do not highlight unrelated player guns after the part-rule change");
     }
 
     private static void TestAppraisalAssistantRules()
@@ -653,7 +734,11 @@ internal static class RulesTests
 
     private static void TestFeatureSettingsState()
     {
-        Assert(FeatureCatalog.All.Length == 13, "Every optional mod feature has an independent setting");
+        Assert(FeatureCatalog.All.Length == 16, "Every optional mod feature has an independent setting");
+        Assert((int)ModFeature.AmmoManufacturing == 15 && AmmoManufacturingRules.FeatureId == 15,
+            "Ammo manufacturing uses the unused feature id 15");
+        Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AmmoManufacturing) >= 0,
+            "Ammo manufacturing is included in the toggleable catalog");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AppointmentDeduplication) < 0,
             "Appointment deduplication is always enabled instead of optional");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.PhoneDialogueText) < 0,
@@ -682,7 +767,10 @@ internal static class RulesTests
             ModFeature.AppraisalDetails,
             ModFeature.BerryQualityMarker,
             ModFeature.MagnifierAugDetection,
-            ModFeature.ArrivalIdentityAlert
+            ModFeature.ArrivalIdentityAlert,
+            ModFeature.AmmoManufacturing,
+            ModFeature.OneClickStocking,
+            ModFeature.TradeProfitRow
         };
         foreach (string locale in locales)
         {
@@ -702,10 +790,28 @@ internal static class RulesTests
         Assert(FeatureSettingsLocalization.Get("ui.title", "zh") == "Next Opening：功能开关",
             "Chinese feature list title is unchanged");
         Assert(FeatureSettingsLocalization.Get("ui.intro", "en") ==
-            "Each toggle applies immediately and is saved with the run. Press F8 again to close.",
-            "English feature list intro is unchanged");
+            "Each toggle is saved globally for all saves. Open this mod's Modding gear panel to change settings, restore defaults, or apply.",
+            "English feature settings intro mentions the Modding gear panel only");
         Assert(FeatureCatalog.Label(ModFeature.VisitorPriority, "zh") == "供货商与奥丁下一次开店优先到访",
             "Chinese visitor-priority label is unchanged");
+        Assert(FeatureCatalog.Label(ModFeature.AmmoManufacturing, "zh") == "弹药制造",
+            "Chinese ammo-manufacturing label is 弹药制造");
+        Assert(FeatureCatalog.Label(ModFeature.AmmoManufacturing, "en") == "Ammo manufacturing",
+            "English ammo-manufacturing label is Ammo manufacturing");
+        Assert(FeatureCatalog.Label(ModFeature.OneClickStocking, "zh") == "一键上货",
+            "Chinese one-click stocking label is 一键上货");
+        Assert(FeatureCatalog.Label(ModFeature.OneClickStocking, "en") == "One-click stocking",
+            "English one-click stocking label is One-click stocking");
+        Assert(FeatureCatalog.Label(ModFeature.TradeProfitRow, "zh") == "交易利润栏",
+            "Chinese trade profit label is 交易利润栏");
+        Assert(FeatureCatalog.Label(ModFeature.TradeProfitRow, "en") == "Trade profit row",
+            "English trade profit label is Trade profit row");
+        Assert(FeatureSettingsLocalization.Get("ui.groupTrade", "zh") == "交易与柜台",
+            "Chinese trade-and-counter group label is 交易与柜台");
+        Assert(FeatureSettingsLocalization.Get("ui.stockingBudgetAllowance", "zh") == "一键上货总价值上限",
+            "Chinese stocking cap option label is 一键上货总价值上限");
+        Assert(FeatureSettingsLocalization.Get("ui.stockingCap.above10Percent", "zh") == "高于 10%",
+            "Chinese 10% cap choice is 高于 10%");
         Assert(FeatureSettingsLocalization.Get("ui.title", "ja") !=
             FeatureSettingsLocalization.Get("ui.title", "en"),
             "Japanese feature list title is distinct");
@@ -726,16 +832,26 @@ internal static class RulesTests
         Assert(!restored.IsEnabled(ModFeature.CustomerDemandHighlight) &&
             !restored.IsEnabled(ModFeature.ArrivalIdentityAlert) && restored.IsEnabled(ModFeature.TradeForecast),
             "Feature toggles survive a save round trip");
-        Assert(FeatureSettingsState.TryDeserialize("1|", out restored) && restored.IsEnabled(ModFeature.VisitorPriority),
-            "Empty settings keep all defaults enabled");
+        Assert(FeatureSettingsState.TryDeserialize("1|", out restored) && restored.IsEnabled(ModFeature.VisitorPriority) &&
+            restored.IsEnabled(ModFeature.AmmoManufacturing),
+            "Empty settings keep all defaults enabled, including ammo manufacturing");
+        Assert(FeatureSettingsState.TryDeserialize("1|0,7,14", out restored) &&
+            restored.IsEnabled(ModFeature.AmmoManufacturing) &&
+            restored.IsEnabled(ModFeature.OneClickStocking) &&
+            restored.IsEnabled(ModFeature.TradeProfitRow) &&
+            !restored.IsEnabled(ModFeature.VisitorPriority),
+            "Old saves that omit feature ids 15-17 leave those features enabled");
         Assert(!FeatureSettingsState.TryDeserialize("2|0", out _), "Unsupported settings schema is rejected");
-        Assert(!FeatureSettingsState.TryDeserialize("1|15", out _), "Unknown feature ID is rejected");
+        Assert(!FeatureSettingsState.TryDeserialize("1|18", out _), "Unknown feature ID is rejected");
         Assert(!FeatureSettingsState.TryDeserialize("1|0,0", out _), "Duplicate feature IDs are rejected");
         Assert(!FeatureSettingsState.TryDeserialize("all-off", out _), "Malformed feature settings are rejected");
         state.SetAll(false);
         bool allDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) allDisabled &= !state.IsEnabled(feature);
-        Assert(allDisabled, "Disable-all updates every feature");
+        Assert(allDisabled && !state.IsEnabled(ModFeature.AmmoManufacturing),
+            "Disable-all updates every feature, including ammo manufacturing");
+        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
+            "Disable-all serializes every toggleable feature id, including 16 and 17");
         Assert(FeatureSettingsState.TryDeserialize(state.Serialize(), out restored), "Disable-all serializes");
         bool restoredDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) restoredDisabled &= !restored.IsEnabled(feature);
@@ -743,7 +859,138 @@ internal static class RulesTests
         state.SetAll(true);
         bool allEnabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) allEnabled &= state.IsEnabled(feature);
-        Assert(allEnabled, "Enable-all restores every feature");
+        Assert(allEnabled && state.IsEnabled(ModFeature.AmmoManufacturing),
+            "Enable-all restores every feature, including ammo manufacturing");
+    }
+
+    private static void TestAmmoManufacturingToggle()
+    {
+        Assert(AmmoManufacturingRules.ShouldRegisterItems(true), "Items register when ammo manufacturing is on");
+        Assert(!AmmoManufacturingRules.ShouldRegisterItems(false), "Items do not register when ammo manufacturing is off");
+        Assert(AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(true), "Printer and stock hooks run when the feature is on");
+        Assert(!AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(false), "Printer and stock hooks no-op when the feature is off");
+
+        int registerCalls = 0;
+        int unregisterCalls = 0;
+        AmmoManufacturingRules.ApplyRegistration(false, () => registerCalls++, () => unregisterCalls++);
+        Assert(registerCalls == 0 && unregisterCalls == 1, "Applying the feature off unregisters items");
+        AmmoManufacturingRules.ApplyRegistration(true, () => registerCalls++, () => unregisterCalls++);
+        Assert(registerCalls == 1 && unregisterCalls == 1, "Applying the feature on registers items");
+
+        var coordinator = new AmmoItemRegistrationCoordinator();
+        int subscribe = 0;
+        int unsubscribe = 0;
+        int add = 0;
+        int remove = 0;
+        bool directoryReady = false;
+        bool AddItems() { if (!directoryReady) return false; add++; return true; }
+        void RemoveItems() { remove++; }
+
+        coordinator.EnsureHooked(() => subscribe++);
+        coordinator.EnsureHooked(() => subscribe++);
+        Assert(subscribe == 1 && !coordinator.ItemsRegistered && !coordinator.WantRegistered,
+            "The directory hook can be armed before save settings load without registering items");
+
+        coordinator.Unregister(RemoveItems);
+        Assert(remove == 0, "Unregister is safe when nothing is registered");
+
+        coordinator.Register(() => subscribe++, AddItems);
+        Assert(coordinator.WantRegistered && !coordinator.ItemsRegistered && add == 0,
+            "Register waits for the item directory instead of double-subscribing");
+
+        directoryReady = true;
+        coordinator.OnDirectoryAvailable(AddItems, RemoveItems);
+        Assert(coordinator.ItemsRegistered && add == 1, "Items register once the directory is available");
+
+        coordinator.Register(() => subscribe++, AddItems);
+        Assert(add == 1 && subscribe == 1, "Register is idempotent while items are already registered");
+
+        coordinator.Unregister(RemoveItems);
+        Assert(!coordinator.ItemsRegistered && remove == 1, "Disable unregisters previously registered items");
+        coordinator.Unregister(RemoveItems);
+        Assert(remove == 1, "A second unregister is a no-op");
+
+        coordinator.Register(() => subscribe++, AddItems);
+        Assert(coordinator.ItemsRegistered && add == 2, "Enable after disable registers again");
+
+        int hookRuns = 0;
+        if (AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(false)) hookRuns++;
+        Assert(hookRuns == 0, "Stock and printer hooks do not run while the feature is off");
+        if (AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(true)) hookRuns++;
+        Assert(hookRuns == 1, "Stock and printer hooks run while the feature is on");
+
+        coordinator.Release(() => unsubscribe++, RemoveItems);
+        Assert(!coordinator.Hooked && !coordinator.WantRegistered && !coordinator.ItemsRegistered &&
+            unsubscribe == 1 && remove == 2,
+            "Release unregisters items and drops the directory hook");
+    }
+
+
+    private static void TestGlobalFeatureSettings()
+    {
+        var store = new MemoryFeatureStore();
+        foreach (ModFeature feature in FeatureCatalog.All)
+            Assert(GlobalFeatureSettings.Read(store, feature), $"Missing global keys default on: {feature}");
+        Assert(GlobalFeatureSettings.Read(store, ModFeature.AmmoManufacturing),
+            "A store that does not mention ammo manufacturing leaves it on");
+
+        GlobalFeatureSettings.Write(store, ModFeature.AmmoManufacturing, false);
+        GlobalFeatureSettings.Write(store, ModFeature.VisitorPriority, false);
+        Assert(store.Values[GlobalFeatureSettings.Key(ModFeature.AmmoManufacturing)] == false &&
+            store.Values[GlobalFeatureSettings.Key(ModFeature.VisitorPriority)] == false,
+            "Writes go to the same global store used by Modding settings");
+        Assert(GlobalFeatureSettings.Read(store, ModFeature.AmmoManufacturing) == false &&
+            GlobalFeatureSettings.Read(store, ModFeature.TradeForecast),
+            "Reads from the shared store keep unrelated features on");
+
+        var reread = new MemoryFeatureStore();
+        foreach (var pair in store.Values) reread.Values[pair.Key] = pair.Value;
+        FeatureSettingsState persisted = GlobalFeatureSettings.ToState(reread);
+        Assert(!persisted.IsEnabled(ModFeature.AmmoManufacturing) &&
+            !persisted.IsEnabled(ModFeature.VisitorPriority) &&
+            persisted.IsEnabled(ModFeature.ArrivalIdentityAlert),
+            "Global feature settings persist and apply to every save");
+
+        GlobalFeatureSettings.WriteAll(store, false);
+        FeatureSettingsState allOff = GlobalFeatureSettings.ToState(store);
+        bool disabled = true;
+        foreach (ModFeature feature in FeatureCatalog.All) disabled &= !allOff.IsEnabled(feature);
+        Assert(disabled && !allOff.IsEnabled(ModFeature.AmmoManufacturing),
+            "Disable-all writes every toggle, including ammo manufacturing, to the global store");
+        GlobalFeatureSettings.WriteAll(store, true);
+        FeatureSettingsState allOn = GlobalFeatureSettings.ToState(store);
+        bool enabled = true;
+        foreach (ModFeature feature in FeatureCatalog.All) enabled &= allOn.IsEnabled(feature);
+        Assert(enabled && allOn.IsEnabled(ModFeature.AmmoManufacturing),
+            "Enable-all writes every toggle, including ammo manufacturing, to the global store");
+
+        var initStore = new MemoryFeatureStore();
+        GlobalFeatureSettings.Write(initStore, ModFeature.AmmoManufacturing, false);
+        var coordinator = new AmmoItemRegistrationCoordinator();
+        bool directoryReady = true;
+        int add = 0;
+        int remove = 0;
+        AmmoManufacturingRules.ApplyRegistration(
+            GlobalFeatureSettings.Read(initStore, ModFeature.AmmoManufacturing),
+            () => coordinator.Register(() => { }, () => { add++; return directoryReady; }),
+            () => coordinator.Unregister(() => remove++));
+        Assert(!GlobalFeatureSettings.Read(initStore, ModFeature.AmmoManufacturing) &&
+            !coordinator.ItemsRegistered && add == 0,
+            "Ammo items stay unregistered when the global toggle is off at init or apply");
+        Assert(!AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(
+            GlobalFeatureSettings.Read(initStore, ModFeature.AmmoManufacturing)),
+            "Printer and stock hooks no-op when the global ammo toggle is off");
+
+        AmmoManufacturingRules.ApplyRegistration(
+            true,
+            () => coordinator.Register(() => { }, () => { add++; return directoryReady; }),
+            () => coordinator.Unregister(() => remove++));
+        Assert(coordinator.ItemsRegistered && add == 1, "Turning the global ammo toggle on registers items");
+        AmmoManufacturingRules.ApplyRegistration(
+            false,
+            () => coordinator.Register(() => { }, () => { add++; return directoryReady; }),
+            () => coordinator.Unregister(() => remove++));
+        Assert(!coordinator.ItemsRegistered && remove == 1, "Turning the global ammo toggle off unregisters items");
     }
 
     private static void TestAssistantLocalization()
