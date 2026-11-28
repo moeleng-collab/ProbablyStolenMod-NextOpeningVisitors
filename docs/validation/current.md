@@ -11,6 +11,7 @@
 - 发布目录：23 个文件、378,549 字节，仅含清单、DLL 与 21 张必需贴图；活源、安装和发布贴图一致。
 - ZIP：`release/NextOpeningVisitors-1.7.5.zip`，142,444 字节，SHA-256 `3fd481b0236679efa7fed9097d2394c363d06ff48b97e9140d38a511172111f9`；完整性通过，23 个条目与发布目录逐字节一致。
 - Workshop：未上传，未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建项目；由用户自行更新既有项目 `3829299781`。详见[1.7.5 发布记录](v1.7.5.md)。
+- GitHub：已推送 `main` 到 `moeleng-collab/ProbablyStolenMod-NextOpeningVisitors`，发布提交 `bd0a5c3386a762dbcb877d47ab3ba44dda55f6d1`；远程清单已确认 `ModVersion` 为 1.7.5。
 
 ## 2026-11-28 17:27 standalone lock window
 
