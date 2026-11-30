@@ -12,7 +12,7 @@
 - ZIP：`release/NextOpeningVisitors-1.8.0.zip`，159,126 字节，SHA-256 `dea3332811a2b501a4b52e689a253efee843bb4bd1365cf4fa9e6fd4bf004579`；完整性和 23 个条目逐字节核对通过。
 - 更新说明：`release/NextOpeningVisitors-1.8.0-changelog.txt`，中英双语 BBCode，不进入 ZIP。完整工坊文本：`WORKSHOP_DESCRIPTION_BBCode.txt` 与 `WORKSHOP_DESCRIPTION.md`。
 - 用户已复测一键上货堆叠预算修复并反馈「暂时没问题了」。其他未逐项场景不因正式打包自动视为通过，详见[最终发布记录](v1.8.0.md)。
-- Workshop：未上传，未调用 `CreateItem` 或 `SubmitItemUpdate`，由用户自行更新既有项目 `3829299781`。Git：未提交或推送。
+- Workshop：未上传，未调用 `CreateItem` 或 `SubmitItemUpdate`，由用户自行更新既有项目 `3829299781`。GitHub：已推送 `main` 到 `moeleng-collab/ProbablyStolenMod-NextOpeningVisitors`，发布提交 `44dd613f239f8cab13f81c979468e3da68030fb2`，远程哈希已核对一致。
 
 ## 2026-11-30 夜猫子图标替换（本地资源）
 
