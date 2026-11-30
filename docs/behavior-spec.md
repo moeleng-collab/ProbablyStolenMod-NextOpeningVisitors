@@ -18,5 +18,6 @@
 | 弹药、火药、打印芯片与弹药盒 | [弹药与火药](features/ammo-gunpowder.md) |
 | 一键上货与交易利润栏 | [一键上货与利润栏](features/one-click-stocking-and-profit.md) |
 | 锁定出售（一键上货附加） | [锁定出售](features/lock-for-sale.md) |
+| 普通背包尺寸与页数升级 | [普通背包升级](v1.8.0-update.md)、[技术手册](technical/backpack-upgrade.md) |
 
 跨功能边界见[公共工程说明](shared-engineering.md)，当前自动化结果与未测状态见[当前验证记录](validation/current.md)。历史版本说明不作为当前行为的唯一事实源。

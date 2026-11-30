@@ -31,6 +31,8 @@
 | `NightOwlRules` | 可脱离 Unity 测试的日期、地点及动态集合规则 |
 | `NightOwlLocalization` | 特性名称、说明和提示的 11 语文本及英文回退 |
 
+图标资源为 `Textures/Items/night_owl_icon.png`，继续由 `StartingPerkIconLoader.GetIcon` 补丁加载。2026-11-30 按用户提供图片替换为 **36×36 绿色像素猫头鹰**，SHA-256 `4fc43da2d07ba7764712397a25f0b421f1169eedd749e5c82f90c1daeb6f662e`；未缩放、未改颜色、未改变加载逻辑。旧 19×19 月亮图标仅保留为工作区临时备份，不进入发布产物。
+
 原生回店逻辑仍会把 `visitLeftTonight` 减回 0；本 Mod 不把它改成大数或永久锁定为 1。地点限制直接复用原生存档字段 `visits` 和 `lastVisitDay`，其中 `visits > 0` 用于避免把新地点的默认状态误判为已访问。无需新增 Mod 存档键。
 
 禁用时通过 `ModHelper.RemoveStartingPerks("nextopeningvisitors")` 注销本 Mod 的开局特性，并立即停用规则判断。既有存档中的地点访问字段不被重写。

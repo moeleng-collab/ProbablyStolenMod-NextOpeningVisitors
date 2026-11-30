@@ -18,21 +18,26 @@ namespace NextOpeningVisitors
             FeatureSettings.SetModActive(true);
             FeatureSettings.RegisterConfig();
             AmmoItemRegistration.EnsureDirectoryHook();
+            BackpackUpgradeUI.Register();
+            DropperMeasurementUI.Register();
             FeatureSettings.ApplyAll();
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Probably Managed / 经营有方 v1.7.5");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.0");
         }
 
         public void OnDisable()
         {
             NightOwlController.Unregister();
             AmmoItemRegistration.Release();
+            BackpackUpgradeUI.Unregister();
+            DropperMeasurementUI.Unregister();
             FeatureSettings.SetModActive(false);
             FeatureSettings.ApplyAll();
             TradeTabletUI.Cleanup();
             LockForSaleMenu.Cleanup();
+            DropperMeasurementUI.Cleanup();
             ModHook.OnGameLoadedLate -= HandleGameLoaded;
             ModHook.OnNewGameStarted -= HandleNewGame;
             ModHook.OnWakingUpLate -= AutoEvidenceCallController.OnWakingUp;

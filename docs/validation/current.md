@@ -1,5 +1,132 @@
 # 当前验证记录
 
+## 2026-11-30 1.8.0 最终正式包
+
+用户明确要求打 `1.8.0` 正式包并自行更新 Steam。最终范围包含普通背包尺寸／页数升级、1ml 滴管精准计量与 µl 显示、一键上货组合与可调搜索上限、堆叠预算撤回修复、18 项独立开关及 36×36 夜猫子图标。中英双语完整工坊文本和更新说明 BBCode 已同步。
+
+- 规则回归：`PASS: 4700 assertions`。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `825`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建、安装与发布 DLL：416,256 字节，SHA-256 `d02e63780c723b191bb19379e2da40c7025f50c63ddbc832d4dc02328a41e21b`，三者一致。
+- 项目、安装与发布清单：2459 字节，SHA-256 `555606077408a0c4970aeeb512772a69ec3a039bf6287f612434b1c725e62feb`，三者一致。
+- 发布目录：`release/NextOpeningVisitors/`，23 个文件、427,914 字节，仅含清单、DLL 和 21 张必需贴图。
+- ZIP：`release/NextOpeningVisitors-1.8.0.zip`，159,126 字节，SHA-256 `dea3332811a2b501a4b52e689a253efee843bb4bd1365cf4fa9e6fd4bf004579`；完整性和 23 个条目逐字节核对通过。
+- 更新说明：`release/NextOpeningVisitors-1.8.0-changelog.txt`，中英双语 BBCode，不进入 ZIP。完整工坊文本：`WORKSHOP_DESCRIPTION_BBCode.txt` 与 `WORKSHOP_DESCRIPTION.md`。
+- 用户已复测一键上货堆叠预算修复并反馈「暂时没问题了」。其他未逐项场景不因正式打包自动视为通过，详见[最终发布记录](v1.8.0.md)。
+- Workshop：未上传，未调用 `CreateItem` 或 `SubmitItemUpdate`，由用户自行更新既有项目 `3829299781`。Git：未提交或推送。
+
+## 2026-11-30 夜猫子图标替换（本地资源）
+
+按用户提供的新图片替换 `Textures/Items/night_owl_icon.png`：36×36 绿色像素猫头鹰，210 字节，SHA-256 `4fc43da2d07ba7764712397a25f0b421f1169eedd749e5c82f90c1daeb6f662e`。未缩放、未改颜色，加载路径与代码不变；旧 19×19 月亮图标仅作工作区临时备份。
+
+- 游戏未运行，已执行 `build.py` 完成本地安装；源文件与安装图标逐字节一致，上述哈希相同。
+- 构建和安装 DLL 保持 SHA-256 `d02e63780c723b191bb19379e2da40c7025f50c63ddbc832d4dc02328a41e21b`，本次未改程序逻辑，未重复执行规则测试或官方扫描。
+- 版本保持 `1.8.0`，未生成发布目录或 ZIP，未上传 Workshop，未提交或推送 Git。
+- 游戏内验收：未执行。需在开局特性页确认新图标实际显示、清晰度、透明背景及无默认人物回退；文件安装一致不证明游戏内像素已通过。
+
+## 2026-11-30 一键上货堆叠合并超预算修复（候选构建）
+
+用户实机截图显示默认「不高于顾客预算」下，预算 `1947`、官方总计 `1959`，超出 `12`。定位到最后的穿甲弹并入柜台已有弹药堆叠：官方 `SlotMarker.StackItemUnchecked` 全部合并后来源 `unitCount` 变为 `0` 并从原库存 Expel，旧代码以来源 `IsOnCounter(item) == false` 误判为摆放失败，跳过官方总计复核。配置解析与预算公式不是本次根因。
+
+修复后，直接放入、部分／全部堆叠合并和分裂克隆都执行同一预算检查。超额或部分摆放时，按差额只退回本次堆叠新增量，撤回新增根物品和分裂克隆，不动柜台原有堆叠；复核回到操作前总额，撤回不完整则警告并停止本回合后续移动。
+
+- 规则回归：`PASS: 4700 assertions`，新增截图 `1881 ≤ 1947`、`1959 > 1947` 边界、完整堆叠成功判定、部分摆放拒绝及仅撤回新增堆叠数量用例；全部既有功能回归通过。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `825`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建与安装 DLL：416,256 字节，SHA-256 `d02e63780c723b191bb19379e2da40c7025f50c63ddbc832d4dc02328a41e21b`；项目与安装清单逐字节一致，SHA-256 `555606077408a0c4970aeeb512772a69ec3a039bf6287f612434b1c725e62feb`。
+- 本地安装：游戏未运行，已完成；构建与安装逐字节一致，版本保持 `1.8.0`。未生成发布目录或 ZIP。
+- 游戏内验收：**用户于 2026-11-30 21:27 复测后反馈「暂时没问题了」**，记录为该用户场景下修复生效。未提供逐项数据，因此完整堆叠边界、部分堆叠、分裂克隆、撤回失败保护及 1%/5%/10% 档位仍未单独验收；编译、扫描和纯规则不替代这些场景。
+- Workshop：未上传，未新建项目；由用户自行更新既有项目 `3829299781`。Git：未提交或推送。
+
+## 2026-11-30 滴管双击提示与 µl 容量显示（候选构建）
+
+根据实机截图，原版 `WaterHelper.CreateWaterContainerTooltip` 用 `F0` 格式化 ml，导致不足 1ml 显示为 `0 ml / 1 ml`。现仅对功能开启的 `1ml_dropper` 替换该容量行：实际量 `<1000` 时显示整数 `µl`，如 `250 µl / 1 ml`，满管显示 `1 ml / 1 ml`；原进度条、扫描结果和调试信息保留，异常或其他物品回退原版。中英文计量提示由右键「使用」改为「双击调整」，原版双击激活路径已核对；右键「使用」入口仍保留。
+
+- 规则回归：`PASS: 4696 assertions`，新增 `0 / 1 / 250 / 999 / 1000 µl` 容量格式、负数与非整数 ml 格式、中英文双击提示断言；既有滴管转移与全部功能回归通过。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `822`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建与安装 DLL：415,232 字节，SHA-256 `e7d4ef0f74d8c15cbecc3dafd78defb72113cd98be86219a1c0380acd9637b4a`；项目与安装清单逐字节一致，SHA-256 `555606077408a0c4970aeeb512772a69ec3a039bf6287f612434b1c725e62feb`。
+- 本地安装：游戏未运行，已完成；构建与安装逐字节一致，版本保持 `1.8.0`。未生成发布目录或 ZIP。
+- 游戏内验收：未执行。需分别查看空管、`250 µl`、`999 µl` 和满管 tooltip，确认不再显示 `0 ml / 1 ml`，并验证双击打开窗口、右键入口、扫描信息、功能关闭回退及其他容器显示。
+- Workshop：未上传，未新建项目；由用户自行更新既有项目 `3829299781`。Git：未提交或推送。
+
+## 2026-11-30 一键上货搜索上限改为数字输入框（候选构建）
+
+根据实机截图，官方 `ModConfigWindow` 会把带 `HasRange` 的整数配置画成不显示当前值的滑条。`stockingExactCandidateLimit` 和 `stockingExactStateLimit` 已改为官方原生数字输入框，直接显示并编辑当前数值。实现不再向官方 `Define(int)` 传范围，改由模组在登记、变更和应用配置时钳制：候选 `0–100000`、状态 `0–10000000`；非整数输入由官方恢复当前值，超界值自动回到边界。默认 `96 / 5000`、任一 `0` 关闭精确搜索、全局保存和立即生效规则不变。
+
+- 规则回归：`PASS: 4693 assertions`，新增输入上限钳制；既有精确组合、零值回退、滴管计量及全部功能回归通过。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `818`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建与安装 DLL：413,696 字节，SHA-256 `42ed1171fce52c5843a3f5f3321f93990feafca3df7ee60061ebcfccbceb6824`；项目与安装清单逐字节一致，SHA-256 `555606077408a0c4970aeeb512772a69ec3a039bf6287f612434b1c725e62feb`。
+- 本地安装：游戏未运行，已完成；构建与安装逐字节一致，版本保持 `1.8.0`。未生成发布目录或 ZIP。
+- 游戏内验收：未执行。需打开齿轮确认两个输入框可见当前值，分别输入 `0`、`32 / 1000`、边界值、超界值和非数字，检查应用、重启保存与恢复默认。编译和扫描不证明实际输入体验已通过。
+- Workshop：未上传，未新建项目；由用户自行更新既有项目 `3829299781`。Git：未提交或推送。
+
+## 2026-11-30 1ml 滴管精准计量（候选构建）
+
+仅对原版 `1ml_dropper` 增加精准计量：右键原生「使用」打开窗口，整数滑条和数值输入均为 `1–1000 µl`，同时显示三位小数 ml。计量标签 `NEXTOPENING_DROPPER_AMOUNT_UL` 按滴管实例保存，缺省 `1000 µl`；空滴管吸取和非空滴管挤出都不超过设定，来源余量与目标空间仍优先限制。齿轮新增第 18 项独立开关「1ml 滴管精准计量」，默认开启；关闭后移除入口和 tooltip、关闭窗口并恢复原版转移。5ml 滴管和其他容器不改。原版成分拆分、过滤、温度、特征和音效路径保留。
+
+- 规则回归：`PASS: 4692 assertions`，覆盖物品精确匹配、`1 / 999 / 1000 µl`、非法输入、双向转移、来源不足、目标空间不足、双滴管来源设定、开关回退、默认原版行为、18 项功能目录和 11 语文本。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `808`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建与安装 DLL：412,160 字节，SHA-256 `37b5b3f764f3090d3e8727cfe160b63a3b4c5cd8f1156a0e3c4314cef50568cd`；项目与安装清单逐字节一致，SHA-256 `555606077408a0c4970aeeb512772a69ec3a039bf6287f612434b1c725e62feb`。
+- 本地安装：游戏未运行，已完成；构建与安装逐字节一致，版本保持 `1.8.0`。未生成发布目录或 ZIP。
+- 游戏内验收：未执行。需验证右键入口、滑条拖动、数值输入、四种刻度下的真实液体差量、混合液体与过滤、连续拖放、存档恢复、开关清理、5ml 排除、11 语言和 UI 缩放。编译与扫描不证明滑条像素或液体守恒已通过。
+- Workshop：未上传，未新建项目；由用户自行更新既有项目 `3829299781`。Git：未提交或推送。功能与技术细节见[滴管精准计量](../features/dropper-measurement.md)。
+
+## 2026-11-30 一键上货搜索上限可配置（候选构建）
+
+一键上货先精确匹配当前档位允许的剩余额度，找不到精确组合才按占格从大到小；超预算 1%/5%/10% 的精确目标是各自向下取整后的上限。齿轮「交易与柜台」新增候选上限 `stockingExactCandidateLimit`（默认 `96`，范围 `0–100000`）和状态上限 `stockingExactStateLimit`（默认 `5000`，范围 `0–10000000`）。默认组合最坏约 48 万次状态检查；任一设为 `0` 都直接关闭精确搜索，只按大格优先回退。两项全局保存、对所有存档生效，「应用」后立即生效，无需重启；恢复默认回到 `96 / 5000`，「全部关闭」不改数值。工具箱内工具仍排除，工具箱本体和真正机器保护逻辑不变。背包 1.8.1 页签候选修复也包含在本构建中。
+
+- 规则回归：`PASS: 4535 assertions`，覆盖精确组合优先、大格回退、零空间、零预算、确定性、工具箱排除、默认与动态搜索上限、任一上限为零时关闭精确搜索、负数钳制，以及四个新标签／提示的 11 语言非空和英文回退。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `765`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建与安装 DLL：397,312 字节，SHA-256 `7d90b7a180cbfa93e10863cf939d6cfcda1fcefcbef9a02d2b9abfbf178320e3`；项目与安装清单逐字节一致，SHA-256 `6520b1fb67585ae3c8787539040b5c514c9165d5be5b5a6a9ce9635818a305f1`。
+- 本地安装：已完成，构建与安装逐字节一致，版本保持 `1.8.0`。未生成发布目录或 ZIP。
+- 游戏内验收：未执行。需在齿轮中确认两个整数项及提示，修改并应用后验证立即生效、重启后保留、恢复默认回到 `96 / 5000`，并分别设为 `0` 验证大格优先；同时复验精确组合、工具箱排除和背包第一页。卡顿是否改善尚未得到实机确认。
+- Workshop：未上传，未新建项目；由用户自行更新既有项目 `3829299781`。Git：未提交或推送。详见[一键上货候选构建验证记录](v1.8.0-stocking.md)。
+
+## 2026-11-30 1.8.0 普通背包尺寸与页数升级
+
+仅 9 种普通背包开放升级：金属锭按独立尺寸表升级 3 次；储藏区扩建套件每套 +1 页、最多 5 页。所有页共享尺寸，升级顺序不影响容量；等级、页数与页名按实例保存。齿轮新增独立开关，关闭后禁止新升级但继续恢复既有状态。加页背包在一键上货中不再被误判为机器，原版金属锭与储物区套件行为不新增或缩减。
+
+- 规则回归：`PASS: 4430 assertions`，覆盖 9×4 档尺寸、27 次升级增量、宽高不降、累计扩容顺序、1–5 页、满级容量、排除项、11 语言、设置和加页背包机器判定。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `737`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建、安装与发布 DLL：386,048 字节，SHA-256 `c5abb03227dc9e7394cc11ac3ec453ae5d41de4f1e5e15c8f0df91f146da7b6e`，三者逐字节一致。
+- 项目、安装与发布清单：2109 字节，SHA-256 `6520b1fb67585ae3c8787539040b5c514c9165d5be5b5a6a9ce9635818a305f1`，三者逐字节一致。
+- 发布目录：23 个文件、397,363 字节，仅含清单、DLL 与 21 张必需贴图；源贴图、安装贴图与发布贴图一致。
+- ZIP：`release/NextOpeningVisitors-1.8.0.zip`，149,197 字节，SHA-256 `d57059b9c127234b4782039a4733f305dbad95a8836ecdd64ae7a29db4a83fd2`；完整性通过，23 个条目与发布目录逐字节一致。
+- 本地安装：**已完成**。用户退出游戏后已备份旧安装至 `.kimi-tmp/backpack-upgrade/pre-1.8.0-install/`，并覆盖 `Mods/NextOpeningVisitors/`；安装 DLL 与清单哈希同上。
+- 游戏内验收：未执行。启动游戏后需复查 9 种尺寸表、5 页上限、材料不消耗边界、页名和各页物品存档恢复、开关、11 语言、一键上货及原版金属锭／套件行为。
+- Workshop：未上传，未新建项目；由用户自行更新既有项目 `3829299781`。Git：未提交或推送。详见[1.8.0 发布记录](v1.8.0.md)。
+
+## 2026-11-29 动态电话冷却兼容
+
+冷却清除不再按电话号码白名单判断目标：`phoneClientType == Supplier` 或 `alias` 非空的官方／第三方联系人均可纳入。原版五人的预约映射仅作回退；第三方 `alias` 直接匹配未来到访 ID。无别名 Supplier 在未来队列非空时因预约归属无法验证而保守跳过，队列为空时可重置；Wild 等非商人不受影响。第三方完全绕过 `StorePhoneClient` 私有实现的兼容性不作承诺。
+
+- 规则回归：PASS: 4144 assertions，覆盖动态 Supplier、别名商人、非商人排除、未知预约保护、重复重置与原版回退。
+- 官方扫描：Error: none，Refused: False，MethodsScanned: 684，Capabilities: none，HardFlags: 0，Findings: 0。
+- 构建：368,640 字节，SHA-256 `edb2b8fc0a880695f36d8f082b77d5ed55f74056f0e455744cf12c1d4ef3113a`。
+- 本地安装：已完成。用户退出游戏后于 2026-11-29 覆盖 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll`，构建与安装均为 368,640 字节，SHA-256 均为 `edb2b8fc0a880695f36d8f082b77d5ed55f74056f0e455744cf12c1d4ef3113a`。
+- 版本与发布：清单仍为 1.7.6；未更新发布目录或 ZIP，未上传 Workshop，未提交或推送 Git。
+- 游戏内验收：未执行。安装后需复查原版冷却清除，并使用一个按官方 `StorePhoneClient` 注册、带 Supplier 或 alias 的第三方电话商人验证；未知别名且队列非空时应保留冷却。
+
+## 2026-11-28 1.7.6 发布
+
+清单、程序集与初始化日志已同步为 1.7.6 / 1.7.6.0 / v1.7.6，目标游戏仍为 0.46D。纳入扩建储物箱内日用品一键上货修复。用户于 20:44 在升版前构建中实机反馈“没问题了”；升版后的完整游戏内回归未重新执行。
+
+- 升版后规则回归：PASS: 4135 assertions。
+- 官方扫描：Error: none，Refused: False，MethodsScanned: 680，Capabilities: none，HardFlags: 0，Findings: 0。
+- 构建、安装与发布 DLL：367,616 字节，SHA-256 `d66a0fb1fecae34d70e5cdf2b54f438867223e41f916ea070406daf90fc70b7e`，三者逐字节一致。
+- 项目、安装与发布清单：1727 字节，SHA-256 `fa195bd2436e29ca064be092485082b43d3d23d8b04059285e103130cf637135`，三者逐字节一致。
+- 发布目录：23 个文件、378,549 字节，仅含清单、DLL 与 21 张必需贴图；活源、安装和发布贴图一致。
+- ZIP：`release/NextOpeningVisitors-1.7.6.zip`，142,501 字节，SHA-256 `42e2b7afc0b6e37d4aaeea25a6150e2512ad6361d099c6bfef1de5b587e5b9ad`；完整性通过，23 个条目与发布目录逐字节一致。
+- Workshop：未上传，未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建项目；由用户自行更新既有项目 `3829299781`。Git：未提交或推送。详见[1.7.6 发布记录](v1.7.6.md)。
+
+## 2026-11-28 储物箱日用品上货修复
+
+用户截图中的日用品位于扩建储物区。官方 `ShipSystemDirectory` 的储物箱类型为 `STORAGE`，扩建后窗口会变成 `MachineryPanelRow`；原机器保护逻辑把任何该窗口类型都当成机器，导致储物箱内物品整箱跳过。现仅对 `STORAGE` 类型豁免窗口判定，允许递归其中商品；`machinery` / `STANDARD_MACHINE_TAG` / `MACHINE` / `RAS_TAG` 仍优先排除，机器内部件保护不变。
+
+- 规则回归：PASS: 4135 assertions，新增 STORAGE 扩建面板可递归，以及机器标签、MACHINE 类型仍优先的回归用例。
+- 官方扫描：Error: none，Refused: False，MethodsScanned: 680，Capabilities: none，HardFlags: 0，Findings: 0。
+- 本地安装：游戏当时未运行，已覆盖 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll`，构建与安装 SHA-256 均为 `6de88d8636ccda3fc8f3578a413d8885e0846d4774064c3bad04f3e161742db1`。
+- 版本与发布：清单仍为 1.7.5；未更新发布目录或 ZIP，未上传 Workshop，未提交或推送 Git。
+- 游戏内验收：未执行。需完全重启后，在同一收购日用品场景中确认储物箱内商品可一键上柜，并复查 RAS 水箱等机器内部件仍不被取走。
+
 ## 2026-11-28 1.7.5 发布
 
 清单、程序集与初始化日志已同步为 1.7.5 / 1.7.5.0 / v1.7.5，目标游戏仍为 0.46D。纳入独立原生右键锁定窗口及实际占格高亮外轮廓。用户于 19:26 在升版前独立窗口构建中实机反馈“没问题了”；升版后的完整游戏内回归未重新执行。
@@ -48,7 +175,7 @@
 Playtest 16:25 CST Asia/Shanghai: 固定 restored, 锁定出售 missing. Root cause: OnEventInit postfix skipped the lock row because the 8th slot already held an official button (GameLog 16:24:03). Fix: move that official occupant to empty (0, 6) by rewriting grid slot arrays + SetParent, without Detach/Destroy/replace, then Attach nodeButtonLockStocking at (0, 7). Stay on 1.7.4. Highlights unchanged.
 
 
-- 代码版本：`1.7.5`
+- 代码版本：`1.7.6`
 - 目标游戏：《Probably Stolen》`0.46D`
 - 右键「固定」回归与高亮占格贴合（2026-11-28 CST Asia/Shanghai，未升版本）：锁定出售钩子不再把第 8 槽里的官方按钮（含「固定」）当成锁定行，只识别自建 `nodeButtonLockStocking`；物品高亮改为沿官方 `modifiedShape.Get != 0` 的实际占格画外轮廓，不再使用外接矩形。不新增齿轮开关，清单仍为 1.7.4 / 0.46D。规则测试 PASS: 4139 assertions；官方扫描 Error: none，Refused: False，MethodsScanned: 676，Capabilities: none，HardFlags: 0，Findings: 0。DLL 366,592 字节，SHA-256 `622ea9f2d214615eafc6345f1300a3dcfbccb61ca97ca960f8310154af6beb21`。游戏当时未运行，已覆盖安装到 Mods/NextOpeningVisitors/，构建与安装哈希一致。清单仍为 1.7.4，未打发布包，未上传 Workshop，未提交或推送 Git，未改模组制造机。钩子与 UI 已变，用户需完全退出并重启游戏，而不是只重读存档。游戏内「固定」是否恢复、细长／异形高亮是否贴合，待用户复验。
 - 1.7.4 发布（2026-11-27 17:24 CST（Asia/Shanghai））：把 1.7.3 发布包之后的本地交易柜台改动升为 1.7.4 并打入发布包。纳入「一键上货」与「利润」行、独立齿轮开关、总价值上限、右键锁定出售、不得取走机器内物品、按钮/页脚布局修正，以及右键菜单卡死修复。版本升级后于游戏根目录重新执行规则测试与官方扫描：PASS: 4102 assertions；Error: <none>，Refused: False，MethodsScanned: 653，Capabilities: <none>，HardFlags: 0，Findings: 0。构建 DLL 363,008 字节，SHA-256 `7bb92cf1039a26d7c26e9172fd303c5ed8e9985ba8f2209d4484bdf7de3072bd`。清单 ID 仍为 `nextopeningvisitors`，GameVersions 0.46D，Workshop ID `3829299781` 未改。游戏当时未运行，已覆盖安装到 `Mods/NextOpeningVisitors/`。构建、安装与发布 DLL 均为 363,008 字节，SHA-256 `7bb92cf1039a26d7c26e9172fd303c5ed8e9985ba8f2209d4484bdf7de3072bd`。项目、安装和发布清单均为 1727 字节，SHA-256 `bdb9a6ba6e9096fc8a3510d7991fb8c943a84a9f482fa886ad4997d4c596f256`。详情见[1.7.4 发布记录](v1.7.4.md)。本次未上传 Workshop，未调用 `SubmitItemUpdate` 或 `CreateItem`，未提交或推送 Git，未改模组制造机，未改远程商店介绍。
@@ -271,7 +398,7 @@ F8 功能列表现有 13 项独立开关并随存档保存，默认全部开启�
 ### 4.1 加载与生命周期
 
 - [ ] 本地 Mod 被发现，ID 为 `nextopeningvisitors`。
-- [ ] 启用并按要求重启后出现 `Initialized: Probably Managed / 经营有方 v1.7.5`。
+- [ ] 启用并按要求重启后出现 `Initialized: Probably Managed / 经营有方 v1.8.0`。
 - [ ] 没有缺失方法、字段、Harmony 目标或程序集异常。
 - [ ] 本地与 Workshop 没有同时加载两份副本。
 - [ ] 禁用后不再生成预测、高亮、放大镜提示或自动电话，重启用无残留异常。
@@ -322,7 +449,9 @@ Workshop：1.6.0 已于 2026-11-02 上传原项目 3829299781；接口公开、�
 
 ## 7. 当前发布状态
 
-1.7.5 本地发布包已于 2026-11-28 就绪，详见[1.7.5 发布记录](v1.7.5.md)。本次未上传创意工坊，未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建 Workshop 项目；用户将自行更新既有项目 `3829299781`。远程文件与页面状态须在实际上传后再核验。本次未改远程商店介绍。
+1.8.0 本地发布包已于 2026-11-30 就绪，详见[1.8.0 发布记录](v1.8.0.md)。本次未上传创意工坊，未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建 Workshop 项目；用户将自行更新既有项目 `3829299781`。验证时游戏正在运行，本地安装和游戏内验收尚未执行；本次未提交或推送 Git。
+
+1.7.5 本地发布包已于 2026-11-28 就绪，详见[1.7.5 发布记录](v1.7.5.md)。
 
 1.7.4 本地发布包已于 2026-11-27 就绪，详见[1.7.4 发布记录](v1.7.4.md)。
 

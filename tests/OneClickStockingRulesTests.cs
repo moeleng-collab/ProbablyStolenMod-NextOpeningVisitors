@@ -8,6 +8,8 @@ internal static class OneClickStockingRulesTests
         TestIntentExclusions(assert);
         TestBudgetCap(assert);
         TestAllowanceCaps(assert);
+        TestExactBudgetAndLargeFirst(assert);
+        TestSearchLimitSettings(assert);
         TestSelectionDeterminism(assert);
         TestPackingAndValueInvariants(assert);
         TestProfitFormula(assert);
@@ -51,6 +53,18 @@ internal static class OneClickStockingRulesTests
             "A sale equal to the official budget is allowed");
         assert(OneClickStockingRules.WouldExceedBudget(true, 2494, 2495),
             "A sale one credit over the official budget is rejected");
+        assert(!OneClickStockingRules.WouldExceedBudget(true, 1947, 1881) &&
+            OneClickStockingRules.WouldExceedBudget(true, 1947, 1959),
+            "The screenshot case rejects 1959 against the 1947 customer budget");
+        assert(OneClickStockingRules.IsPlacementAccepted(0, false, true),
+            "A fully merged stack is a successful placement and must still receive a budget check");
+        assert(!OneClickStockingRules.IsPlacementAccepted(0, false, false) &&
+            !OneClickStockingRules.IsPlacementAccepted(1, true, false),
+            "Missing placement and partial leftovers are not treated as successful");
+        assert(OneClickStockingRules.StackTransferAmount(20, 35) == 15 &&
+            OneClickStockingRules.StackTransferAmount(20, 20) == 0 &&
+            OneClickStockingRules.StackTransferAmount(20, 10) == 0,
+            "Only newly added stack units are included in a rollback");
 
         var candidates = new List<StockCandidate>
         {
@@ -182,6 +196,131 @@ internal static class OneClickStockingRulesTests
             "Undefined numeric enum values are not treated as a cap");
     }
 
+    private static void TestExactBudgetAndLargeFirst(System.Action<bool, string> assert)
+    {
+        var candidates = new List<StockCandidate>
+        {
+            new StockCandidate("big", 1, 100, 9),
+            new StockCandidate("mid", 2, 80, 5),
+            new StockCandidate("small", 3, 70, 1),
+            new StockCandidate("other", 4, 60, 2),
+        };
+        OneClickStockingRules.SortCandidates(candidates);
+        List<StockCandidate> exact = OneClickStockingRules.SelectGreedy(candidates, 150, 72);
+        long exactSale = 0;
+        foreach (StockCandidate item in exact) exactSale += item.EstimatedSale;
+        assert(exactSale == 150 && exact.Count == 2 &&
+            exact[0].Identifier == "mid" && exact[1].Identifier == "small",
+            "An exact-budget pair wins over the large-first greedy single item");
+
+        List<StockCandidate> fallback = OneClickStockingRules.SelectGreedy(candidates, 165, 72);
+        assert(fallback.Count == 2 && fallback[0].Identifier == "big" && fallback[0].Cells == 9 &&
+            fallback[0].EstimatedSale + fallback[1].EstimatedSale == 160,
+            "When exact matching is impossible, the largest footprint is tried first");
+
+        List<StockCandidate> unlimited = OneClickStockingRules.SelectGreedy(candidates, null, 72);
+        assert(unlimited.Count == 4 && unlimited[0].Identifier == "big",
+            "Without a budget, all large-first candidates fit in deterministic order");
+        List<StockCandidate> noSpace = OneClickStockingRules.SelectGreedy(candidates, 150, 0);
+        assert(noSpace.Count == 0, "No exact or fallback selection is allowed with zero counter cells");
+        List<StockCandidate> noBudget = OneClickStockingRules.SelectGreedy(candidates, 0, 72);
+        assert(noBudget.Count == 0, "Zero remaining budget selects nothing");
+        List<StockCandidate> noCandidates = OneClickStockingRules.SelectGreedy(
+            new List<StockCandidate>(), 150, 72);
+        assert(noCandidates.Count == 0, "An empty candidate list returns an empty selection");
+        List<StockCandidate> sameInput = OneClickStockingRules.SelectGreedy(candidates, 150, 72);
+        assert(Keys(exact) == Keys(sameInput), "Exact-budget selection is deterministic");
+        assert(OneClickStockingRules.MaxExactStates == 5000 &&
+            OneClickStockingRules.MaxExactCandidates == 96 &&
+            OneClickStockingRules.MaxExactStates * OneClickStockingRules.MaxExactCandidates <= 480000,
+            "Exact search is bounded to 480000 state checks before large-first fallback");
+        var stress = new List<StockCandidate>();
+        for (int i = 0; i < 200; i++)
+            stress.Add(new StockCandidate("stress" + i, i, (i % 97) + 1, 1));
+        List<StockCandidate> bounded = OneClickStockingRules.SelectGreedy(stress, 100000, 72);
+        assert(bounded.Count > 0 && bounded.Count <= 72,
+            "A large candidate inventory falls back within the bounded search budget");
+
+        assert(OneClickStockingRules.IsInsideToolbox(new[] { false, true }),
+            "An item under a toolbox slot is excluded");
+        assert(!OneClickStockingRules.IsInsideToolbox(null) &&
+            !OneClickStockingRules.IsInsideToolbox(System.Array.Empty<bool>()) &&
+            !OneClickStockingRules.IsInsideToolbox(new[] { false, false }),
+            "Items outside a toolbox remain eligible");
+        assert(OneClickStockingRules.ToolboxTag == "TOOLBOX_TAG" &&
+            OneClickStockingRules.ToolboxSlotTag == "TOOLBOX_SLOT_TAG",
+            "Official toolbox identifiers remain stable");
+    }
+
+    private static void TestSearchLimitSettings(System.Action<bool, string> assert)
+    {
+        try
+        {
+            StockingSearchSettings.CandidateLimit = 12;
+            StockingSearchSettings.StateLimit = 345;
+            assert(OneClickStockingRules.MaxExactCandidates == 12 &&
+                OneClickStockingRules.MaxExactStates == 345,
+                "Changed candidate and state limits immediately control exact search");
+
+            var candidates = new List<StockCandidate>
+            {
+                new StockCandidate("big", 1, 100, 9),
+                new StockCandidate("mid", 2, 80, 5),
+                new StockCandidate("small", 3, 70, 1),
+            };
+            OneClickStockingRules.SortCandidates(candidates);
+
+            StockingSearchSettings.CandidateLimit = 0;
+            StockingSearchSettings.StateLimit = 5000;
+            List<StockCandidate> noCandidates = OneClickStockingRules.SelectGreedy(candidates, 150, 72);
+            assert(noCandidates.Count == 1 && noCandidates[0].Identifier == "big",
+                "A zero candidate limit disables exact search and uses large-first fallback");
+
+            StockingSearchSettings.CandidateLimit = 96;
+            StockingSearchSettings.StateLimit = 0;
+            List<StockCandidate> noStates = OneClickStockingRules.SelectGreedy(candidates, 150, 72);
+            assert(noStates.Count == 1 && noStates[0].Identifier == "big",
+                "A zero state limit disables exact search and uses large-first fallback");
+
+            StockingSearchSettings.CandidateLimit = -1;
+            StockingSearchSettings.StateLimit = -1;
+            assert(StockingSearchSettings.CandidateLimit == 0 &&
+                StockingSearchSettings.StateLimit == 0,
+                "Negative limits are clamped to zero");
+
+            StockingSearchSettings.CandidateLimit = 100001;
+            StockingSearchSettings.StateLimit = 10000001;
+            assert(StockingSearchSettings.CandidateLimit == StockingSearchSettings.MaxCandidateLimit &&
+                StockingSearchSettings.StateLimit == StockingSearchSettings.MaxStateLimit &&
+                StockingSearchSettings.CandidateLimit == 100000 &&
+                StockingSearchSettings.StateLimit == 10000000,
+                "Numeric input preserves the documented upper bounds without using ranged sliders");
+        }
+        finally
+        {
+            StockingSearchSettings.ResetToDefaults();
+        }
+
+        int localeCount = 0;
+        int keyCount = 0;
+        foreach (string locale in StockingSearchLocalization.Locales)
+        {
+            localeCount++;
+            keyCount = 0;
+            foreach (string key in StockingSearchLocalization.AllKeys)
+            {
+                keyCount++;
+                assert(!string.IsNullOrWhiteSpace(StockingSearchLocalization.Get(key, locale)),
+                    $"Search-limit localization {key} is present for {locale}");
+                assert(StockingSearchLocalization.Get(key, "unknown-locale") ==
+                    StockingSearchLocalization.Get(key, "en"),
+                    $"Unknown locale falls back to English for {key}");
+            }
+        }
+        assert(localeCount == 11 && keyCount == 4,
+            "All four search-limit labels and tooltips cover eleven locales");
+    }
+
     private static void TestSelectionDeterminism(System.Action<bool, string> assert)
     {
         var first = new List<StockCandidate>
@@ -196,10 +335,11 @@ internal static class OneClickStockingRulesTests
         OneClickStockingRules.SortCandidates(second);
         assert(first.Count == 4 && Keys(first) == Keys(second),
             "The same candidate list always sorts in the same order");
-        assert(first[0].Identifier == "a" && first[0].Cells == 1,
-            "Higher value density is selected before a lower-density item of the same value");
-        assert(first[1].Identifier == "a" && first[1].StableId == 4,
-            "Equal density and value fall back to identifier then stable id");
+        assert(first[0].Identifier == "b" && first[0].Cells == 2,
+            "The larger footprint is selected before a smaller item of the same value");
+        assert(first[1].Identifier == "a" && first[1].StableId == 1 &&
+            first[2].Identifier == "a" && first[2].StableId == 4,
+            "Equal footprint and value fall back to identifier then stable id");
         assert(OneClickStockingRules.CompareCandidates(first[0], first[0]) == 0,
             "A candidate compares equal to itself");
     }
@@ -228,8 +368,8 @@ internal static class OneClickStockingRulesTests
         assert(cells <= 4, "Selected occupancy never exceeds remaining counter cells");
         assert(!includesZero && chosen.TrueForAll(item => item.Cells > 0),
             "Items with no official footprint are not selected");
-        assert(chosen.Count >= 1 && chosen[0].Identifier == "dense",
-            "Existing counter space is filled from the deterministic sorted list");
+        assert(chosen.Count >= 1 && chosen[0].Identifier == "bulky",
+            "Existing counter space is filled from the large-footprint-first sorted list");
         List<StockCandidate> again = OneClickStockingRules.SelectGreedy(candidates, 600, 4);
         assert(Keys(chosen) == Keys(again), "Packing the same inputs is deterministic");
     }
@@ -371,6 +511,23 @@ internal static class OneClickStockingRulesTests
             "Game item type MACHINE marks a machine host");
         assert(OneClickStockingRules.IsMachineHost(false, false, false, true, false),
             "A MachineryPanelRow content window marks a machine host");
+        assert(!OneClickStockingRules.IsMachineHost(false, false, false, true, false, true),
+            "A STORAGE item is an ordinary container even after expansion creates a MachineryPanelRow");
+        assert(!OneClickStockingRules.IsMachineHost(false, false, false, true, false, false, true),
+            "An expandable ordinary backpack remains searchable after expansion creates a MachineryPanelRow");
+        assert(OneClickStockingRules.IsMachineHost(true, false, false, true, false, false, true),
+            "A machinery tag still wins over the expandable-backpack panel exception");
+        assert(OneClickStockingRules.IsMachineHost(false, false, true, true, false, false, true),
+            "A real MACHINE type still wins over the expandable-backpack panel exception");
+        assert(OneClickStockingRules.IsMachineHost(true, false, false, true, false, true),
+            "A machinery tag still wins over the STORAGE panel exception");
+        assert(OneClickStockingRules.IsMachineHost(false, false, true, true, false, true),
+            "A real MACHINE type still wins over the STORAGE panel exception");
+        bool expandedStorageBayIsMachine = OneClickStockingRules.IsMachineHost(
+            false, false, false, true, false, true);
+        assert(OneClickStockingRules.MayRecurseIntoItemContents(
+                expandedStorageBayIsMachine, false, false, true),
+            "Daily goods inside an expanded STORAGE bay remain stocking candidates");
         assert(OneClickStockingRules.IsMachineHost(false, false, false, false, true),
             "RAS_TAG marks the recirculating aquaculture system as a machine host");
         assert(!OneClickStockingRules.IsMachineHost(false, false, false, false, false),

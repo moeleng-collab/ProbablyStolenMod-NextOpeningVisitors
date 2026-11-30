@@ -31,12 +31,14 @@ internal static class RulesTests
         TestFeatureSettingsState();
         TestAmmoManufacturingToggle();
         TestGlobalFeatureSettings();
+        BackpackUpgradeRulesTests.Run(Assert);
+        DropperMeasurementRulesTests.Run(Assert);
         OneClickStockingRulesTests.Run(Assert);
         LockForSaleRulesTests.Run(Assert);
         TestAssistantLocalization();
         TestNightOwlRulesAndLocalization();
         AmmoItemRulesTests.Run(Assert);
-        Console.WriteLine($"PASS: {_assertions} assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, profit and localization rules verified.");
+        Console.WriteLine($"PASS: {_assertions} assertions; visitor, forecast, automatic offer, highlighting, appraisal, night owl, ammo, stocking, dropper, profit and localization rules verified.");
     }
 
     private static void TestNightOwlRulesAndLocalization()
@@ -143,9 +145,9 @@ internal static class RulesTests
     {
         var contacts = new Dictionary<long, FakeContact>
         {
-            { StorePhoneClient.RED_IMP_REP_NUMBER, new FakeContact { CoolingDown = true } },
-            { StorePhoneClient.MINING_NUMBER, new FakeContact { CoolingDown = false } },
-            { StorePhoneClient.REV_MERCHANT_NUMBER, new FakeContact { CoolingDown = true } },
+            { StorePhoneClient.RED_IMP_REP_NUMBER, new FakeContact { Merchant = true, CoolingDown = true } },
+            { StorePhoneClient.MINING_NUMBER, new FakeContact { Merchant = true, CoolingDown = false } },
+            { StorePhoneClient.REV_MERCHANT_NUMBER, new FakeContact { Aliases = new[] { "wanted4Normal" }, CoolingDown = true } },
             { StorePhoneClient.WILD_CLIENT_NUMBER, new FakeContact { CoolingDown = true } }
         };
         var pending = new List<string> { "courrierRedImp" };
@@ -153,6 +155,8 @@ internal static class RulesTests
             contacts,
             pending,
             contact => contact.CoolingDown,
+            contact => contact.Merchant,
+            contact => contact.Aliases,
             contact => { contact.CoolingDown = false; contact.ResetCount++; });
         Assert(result.ResetCount == 1 && result.SkippedCount == 1, "pending supplier skipped while Odin resets");
         Assert(contacts[StorePhoneClient.RED_IMP_REP_NUMBER].CoolingDown, "pending supplier keeps cooldown");
@@ -160,18 +164,67 @@ internal static class RulesTests
         Assert(!contacts[StorePhoneClient.REV_MERCHANT_NUMBER].CoolingDown, "Odin without pending appointment resets");
         Assert(contacts[StorePhoneClient.MINING_NUMBER].ResetCount == 0, "ready supplier untouched");
         Assert(contacts[StorePhoneClient.WILD_CLIENT_NUMBER].CoolingDown, "unrelated contact untouched");
-        Assert(CooldownResetRules.HasPendingAppointment(StorePhoneClient.RED_IMP_REP_NUMBER, pending), "regular supplier appointment detected");
-        Assert(!CooldownResetRules.HasPendingAppointment(StorePhoneClient.MINING_NUMBER, pending), "other supplier has no pending appointment");
+        Assert(CooldownResetRules.HasPendingAppointment(
+            StorePhoneClient.RED_IMP_REP_NUMBER, pending, Array.Empty<string>()), "regular supplier appointment detected");
+        Assert(!CooldownResetRules.HasPendingAppointment(
+            StorePhoneClient.MINING_NUMBER, pending, Array.Empty<string>()), "other supplier has no pending appointment");
 
         pending[0] = "courrierRedImpFree";
-        Assert(CooldownResetRules.HasPendingAppointment(StorePhoneClient.RED_IMP_REP_NUMBER, pending), "intro appointment belongs to same supplier");
+        Assert(CooldownResetRules.HasPendingAppointment(
+            StorePhoneClient.RED_IMP_REP_NUMBER, pending, Array.Empty<string>()), "intro appointment belongs to same supplier");
         pending.Clear();
-        result = CooldownResetRules.ResetCooldowns(contacts, pending, contact => contact.CoolingDown, contact => { contact.CoolingDown = false; contact.ResetCount++; });
+        result = CooldownResetRules.ResetCooldowns(
+            contacts, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => { contact.CoolingDown = false; contact.ResetCount++; });
         Assert(result.ResetCount == 1 && result.SkippedCount == 0, "supplier resets after appointment is gone");
-        result = CooldownResetRules.ResetCooldowns(contacts, pending, contact => contact.CoolingDown, contact => contact.ResetCount++);
+        result = CooldownResetRules.ResetCooldowns(
+            contacts, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => contact.ResetCount++);
         Assert(result.ResetCount == 0, "second reset is idempotent for targets");
-        Assert(CooldownResetRules.IsResetTarget(StorePhoneClient.CHEM_NUMBER), "chemist is a reset target");
-        Assert(!CooldownResetRules.IsResetTarget(StorePhoneClient.WILD_CLIENT_NUMBER), "Wild is not a reset target");
+        Assert(CooldownResetRules.IsResetTarget(true, 0), "any Supplier is a reset target without a hardcoded number");
+        Assert(CooldownResetRules.IsResetTarget(false, 1), "an alias-only third-party merchant is a reset target");
+        Assert(!CooldownResetRules.IsResetTarget(false, 0), "Wild and other non-merchants are not reset targets");
+
+        const long aliasMerchant = 9001L;
+        const long supplierWithoutAlias = 9002L;
+        const long nonMerchant = 9003L;
+        var thirdParty = new Dictionary<long, FakeContact>
+        {
+            { aliasMerchant, new FakeContact { Aliases = new[] { "modMerchantFree" }, CoolingDown = true } },
+            { supplierWithoutAlias, new FakeContact { Merchant = true, CoolingDown = true } },
+            { nonMerchant, new FakeContact { CoolingDown = true } }
+        };
+        pending.Clear();
+        result = CooldownResetRules.ResetCooldowns(
+            thirdParty, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => { contact.CoolingDown = false; contact.ResetCount++; });
+        Assert(result.ResetCount == 2 && result.SkippedCount == 0,
+            "third-party alias and Supplier contacts reset with an empty future queue");
+        Assert(thirdParty[nonMerchant].CoolingDown, "third-party non-merchant remains untouched");
+
+        thirdParty[aliasMerchant].CoolingDown = true;
+        thirdParty[supplierWithoutAlias].CoolingDown = true;
+        pending.Add("modMerchantFree");
+        result = CooldownResetRules.ResetCooldowns(
+            thirdParty, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => contact.ResetCount++);
+        Assert(result.ResetCount == 0 && result.SkippedCount == 2,
+            "pending alias and unknown Supplier mapping are both protected");
+        Assert(CooldownResetRules.HasPendingAppointment(aliasMerchant, pending, thirdParty[aliasMerchant].Aliases),
+            "third-party alias maps its own appointment");
+        Assert(CooldownResetRules.HasUnknownAppointmentMapping(
+            supplierWithoutAlias, thirdParty[supplierWithoutAlias].Aliases),
+            "a Supplier without aliases has unverified appointment mapping");
+
+        pending.Clear();
+        pending.Add("unrelatedVisitor");
+        result = CooldownResetRules.ResetCooldowns(
+            thirdParty, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => { contact.CoolingDown = false; contact.ResetCount++; });
+        Assert(result.ResetCount == 1 && result.SkippedCount == 1,
+            "alias merchant resets independently while alias-less Supplier remains protected");
+        Assert(!thirdParty[aliasMerchant].CoolingDown, "third-party alias merchant reset succeeded");
+        Assert(thirdParty[supplierWithoutAlias].CoolingDown, "alias-less Supplier was not reset with unknown appointments");
 
         var ids = new List<string> { "courrierRedImp", "ordinary", "courrierRedImpFree", "wanted4Normal", "courrierRedImp", "ordinaryB", "wanted4Normal" };
         var days = new List<int> { 2, 7, 1, 2, 1, 3, 1 };
@@ -734,11 +787,17 @@ internal static class RulesTests
 
     private static void TestFeatureSettingsState()
     {
-        Assert(FeatureCatalog.All.Length == 16, "Every optional mod feature has an independent setting");
+        Assert(FeatureCatalog.All.Length == 18, "Every optional mod feature has an independent setting");
         Assert((int)ModFeature.AmmoManufacturing == 15 && AmmoManufacturingRules.FeatureId == 15,
             "Ammo manufacturing uses the unused feature id 15");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AmmoManufacturing) >= 0,
             "Ammo manufacturing is included in the toggleable catalog");
+        Assert((int)ModFeature.BackpackUpgrade == 18 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.BackpackUpgrade) >= 0,
+            "Ordinary backpack upgrades use feature id 18 and have an independent toggle");
+        Assert((int)ModFeature.DropperMeasurement == 19 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.DropperMeasurement) >= 0,
+            "The 1 ml dropper measurement feature uses id 19 and has an independent toggle");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AppointmentDeduplication) < 0,
             "Appointment deduplication is always enabled instead of optional");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.PhoneDialogueText) < 0,
@@ -770,7 +829,9 @@ internal static class RulesTests
             ModFeature.ArrivalIdentityAlert,
             ModFeature.AmmoManufacturing,
             ModFeature.OneClickStocking,
-            ModFeature.TradeProfitRow
+            ModFeature.TradeProfitRow,
+            ModFeature.BackpackUpgrade,
+            ModFeature.DropperMeasurement
         };
         foreach (string locale in locales)
         {
@@ -806,6 +867,14 @@ internal static class RulesTests
             "Chinese trade profit label is 交易利润栏");
         Assert(FeatureCatalog.Label(ModFeature.TradeProfitRow, "en") == "Trade profit row",
             "English trade profit label is Trade profit row");
+        Assert(FeatureCatalog.Label(ModFeature.BackpackUpgrade, "zh") == "普通背包尺寸与页数升级",
+            "Chinese backpack upgrade label is exact");
+        Assert(FeatureCatalog.Label(ModFeature.BackpackUpgrade, "en") == "Ordinary backpack size and page upgrades",
+            "English backpack upgrade label is exact");
+        Assert(FeatureCatalog.Label(ModFeature.DropperMeasurement, "zh") == "1ml 滴管精准计量",
+            "Chinese dropper measurement label is exact");
+        Assert(FeatureCatalog.Label(ModFeature.DropperMeasurement, "en") == "1 ml dropper precision measurement",
+            "English dropper measurement label is exact");
         Assert(FeatureSettingsLocalization.Get("ui.groupTrade", "zh") == "交易与柜台",
             "Chinese trade-and-counter group label is 交易与柜台");
         Assert(FeatureSettingsLocalization.Get("ui.stockingBudgetAllowance", "zh") == "一键上货总价值上限",
@@ -839,10 +908,12 @@ internal static class RulesTests
             restored.IsEnabled(ModFeature.AmmoManufacturing) &&
             restored.IsEnabled(ModFeature.OneClickStocking) &&
             restored.IsEnabled(ModFeature.TradeProfitRow) &&
+            restored.IsEnabled(ModFeature.BackpackUpgrade) &&
+            restored.IsEnabled(ModFeature.DropperMeasurement) &&
             !restored.IsEnabled(ModFeature.VisitorPriority),
-            "Old saves that omit feature ids 15-17 leave those features enabled");
+            "Old saves that omit feature ids 15-19 leave those features enabled");
         Assert(!FeatureSettingsState.TryDeserialize("2|0", out _), "Unsupported settings schema is rejected");
-        Assert(!FeatureSettingsState.TryDeserialize("1|18", out _), "Unknown feature ID is rejected");
+        Assert(!FeatureSettingsState.TryDeserialize("1|20", out _), "Unknown feature ID is rejected");
         Assert(!FeatureSettingsState.TryDeserialize("1|0,0", out _), "Duplicate feature IDs are rejected");
         Assert(!FeatureSettingsState.TryDeserialize("all-off", out _), "Malformed feature settings are rejected");
         state.SetAll(false);
@@ -850,8 +921,8 @@ internal static class RulesTests
         foreach (ModFeature feature in FeatureCatalog.All) allDisabled &= !state.IsEnabled(feature);
         Assert(allDisabled && !state.IsEnabled(ModFeature.AmmoManufacturing),
             "Disable-all updates every feature, including ammo manufacturing");
-        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
-            "Disable-all serializes every toggleable feature id, including 16 and 17");
+        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
+            "Disable-all serializes every toggleable feature id, including 16 through 19");
         Assert(FeatureSettingsState.TryDeserialize(state.Serialize(), out restored), "Disable-all serializes");
         bool restoredDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) restoredDisabled &= !restored.IsEnabled(feature);
@@ -1106,6 +1177,8 @@ internal static class RulesTests
 
     private sealed class FakeContact
     {
+        internal bool Merchant;
+        internal string[]? Aliases;
         internal bool CoolingDown;
         internal int ResetCount;
     }

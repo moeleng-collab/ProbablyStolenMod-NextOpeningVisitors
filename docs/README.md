@@ -1,6 +1,6 @@
 # NextOpeningVisitors 文档总索引
 
-- 当前清单版本：`1.7.5`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
+- 当前清单版本：`1.8.0`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
 - 目标游戏：《Probably Stolen》`0.46D`
 - 文档结构：按功能拆分当前事实，集中记录验证状态，保留历史版本快照
 
@@ -20,7 +20,7 @@
 | 功能 | 当前行为与实现 | 主要源码 |
 | --- | --- | --- |
 | 夜猫子开局特性与动态第三方地点兼容 | [夜猫子](features/night-owl.md) | `NightOwlRules.cs`、`NightOwlController.cs`、`NightOwlLocalization.cs` |
-| 模组管理齿轮与 16 项全局独立开关 | [功能开关](features/feature-settings.md) | `FeatureSettingsState.cs`、`FeatureSettingsStore.cs`、`FeatureSettings.cs` |
+| 模组管理齿轮与 18 项全局独立开关 | [功能开关](features/feature-settings.md) | `FeatureSettingsState.cs`、`FeatureSettingsStore.cs`、`FeatureSettings.cs` |
 | 下一次开店到访、预约去重与稳定置顶 | [访客调度](features/visitor-scheduling.md) | `VisitorRules.cs`、`NextOpeningVisitorsMod.cs` |
 | 五位联系人冷却清除与预约保护 | [电话冷却清除](features/phone-cooldown.md) | `CooldownResetRules.cs`、`PhoneCooldownResetButton.cs` |
 | 供货商与奥丁电话文案及语言回退 | [电话本地化](features/phone-localization.md) | `PhoneDialogueTextRules.cs`、`PhoneDialogueTextPatch.cs` |
@@ -33,18 +33,24 @@
 | 弹药、火药、3D 打印芯片与弹药盒 | [弹药与火药](features/ammo-gunpowder.md) | `src/ammo/` |
 | 一键上货与交易利润栏 | [一键上货与利润栏](features/one-click-stocking-and-profit.md) | `OneClickStockingRules.cs`、`TradeTabletUI.cs` |
 | 锁定出售（一键上货附加） | [锁定出售](features/lock-for-sale.md) | `LockForSaleRules.cs`、`LockForSaleStore.cs`、`LockForSaleMenu.cs` |
+| 普通背包尺寸与页数升级 | [更新说明](v1.8.0-update.md)、[技术手册](technical/backpack-upgrade.md) | `src/inventory/BackpackUpgrade*` |
+| 1ml 滴管 1–1000 µl 精准计量 | [功能手册](features/dropper-measurement.md)、[技术手册](technical/dropper-measurement.md) | `DropperMeasurementRules.cs`、`DropperMeasurementAdapter.cs`、`DropperMeasurementUI.cs` |
 
 每份功能手册只记录该功能需要的内容，章节可按功能裁剪，不机械保留空模板。自动化结果的全局数字统一放在当前验证记录中，功能手册只列覆盖范围和本功能游戏内验收项。
 
 
 ## 计划中的功能
 
-当前没有仍停留在计划／规格、尚未写入源码的功能。一键上货、利润栏与锁定出售附加已随 1.7.5 纳入本地发布包，详见[1.7.5 更新说明](v1.7.5-update.md)。
+- 污染物精准吸附：新增重金属吸附剂与化学污染物吸附剂，按组分 ID 从液体容器中定向清除对应杂质，不改原版滤芯孔径规则。规格见[功能手册](features/selective-contaminant-adsorbent.md)和[技术手册](technical/selective-contaminant-adsorbent.md)。尚未实现。
+
+普通背包尺寸与页数升级已随 1.8.0 写入源码，详见[1.8.0 更新说明](v1.8.0-update.md)。
 
 ## 公共文档
 
 - [公共工程说明](shared-engineering.md)：事实源、三层架构、主线程、生命周期、构建、禁用、发布包与兼容约束。
 - [当前验证记录](validation/current.md)：当前版本的规则测试、构建、扫描、全局游戏内未测项和发布记录模板。
+- [1.8.0 发布记录](validation/v1.8.0.md)：9 种普通背包三级尺寸与最多 5 页升级；本地安装已完成，游戏内验收待执行。
+- [1.7.6 发布记录](validation/v1.7.6.md)：扩建储物箱内日用品一键上货修复；工坊上传留给用户。
 - [1.7.5 发布记录](validation/v1.7.5.md)：右键锁定出售独立窗口与占格外轮廓高亮修复；工坊上传留给用户。
 - [1.7.4 发布记录](validation/v1.7.4.md)：一键上货、利润栏、锁定出售、机器内物品排除、布局与右键菜单修复；工坊上传留给用户。
 - [1.7.3 发布记录](validation/v1.7.3.md)：模组管理齿轮全局设置、「弹药制造」开关、移除 F8 设置窗口；工坊上传留给用户。
@@ -66,6 +72,8 @@
 
 ## 历史版本快照
 
+- [1.8.0 更新说明](v1.8.0-update.md)
+- [1.7.6 更新说明](v1.7.6-update.md)
 - [1.7.5 更新说明](v1.7.5-update.md)
 - [1.7.4 更新说明](v1.7.4-update.md)
 - [1.7.3 更新说明](v1.7.3-update.md)

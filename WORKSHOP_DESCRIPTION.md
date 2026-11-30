@@ -1,13 +1,16 @@
 # Probably Managed / 经营有方
 
-**Version 1.7.5**  |  **Probably Stolen 0.46D**
+**Version 1.8.0**  |  **Probably Stolen 0.46D**
 
-### 1.7.5 更新
+### 1.8.0 更新
 
-- 修复右键「锁定出售／解锁出售」不显示：改用独立原生单行窗口，稳定显示在整个官方右键菜单下方，并随官方菜单同步关闭。
-- 保留官方「固定」及其他已有按钮，不再扩展、移动或替换官方右键网格。
-- 锁定仍按商品种类保存在当前存档；一键上货跳过已锁定种类，仍可手动摆放和出售，不新增开关。
-- 物品高亮外轮廓改为沿实际占格绘制，改善细长、旋转和异形物品的贴合。
+- 9 种普通背包可用金属锭进行三次独立尺寸升级，储藏区扩建套件每套增加 1 页、最多 5 页；所有页共享尺寸，等级、页数和页名随背包实例保存。
+- 1ml 滴管新增精准计量：双击或右键「使用」打开窗口，以整数滑条或数值输入设定 `1–1000 µl`；每支滴管独立保存计量，tooltip 不足 1ml 时显示具体 `µl`。
+- 一键上货优先精确凑当前剩余预算／所选档位上限，找不到再按占格从大到小；工具箱内工具不会自动上货。
+- 精确搜索候选与状态上限可在齿轮中用数字输入框调整，默认 `96 / 5000`；任一设为 `0` 可关闭精确搜索。
+- 修复弹药并入柜台已有堆叠时跳过预算复核的问题；超额或部分摆放会只撤回本次新增物品和数量，不动原有堆叠。
+- 夜猫子特性图标更新为 36×36 绿色像素猫头鹰。
+- 齿轮现有 18 项独立功能开关，包含普通背包升级与 1ml 滴管精准计量。
 
 ## 中文介绍
 
@@ -52,23 +55,38 @@
 - 四种口径共 12 张 3D 打印机芯片；完成一次打印会得到装满 15 发对应弹药的弹药盒。
 - 新增“弹药盒”：背包占 3×3，打开后为 5×3、共 15 格的弹药专用格子；可以放进其他容器，也可以连同盒内弹药一起出售。普通商人不会出售空盒；打印直接产出装满的弹药盒。
 
+### 普通背包升级
+
+- 9 种普通背包可用金属锭进行三次独立尺寸升级；腰包依次为 3×3、6×6、8×8、10×10，其他背包各有独立尺寸表。
+- 储藏区扩建套件可为这些背包增加页数，每套 +1 页，最多 5 页；所有页共享当前尺寸，先加页或先升尺寸结果一致。
+- 尺寸等级、页数和页名按背包实例保存；关闭功能只禁止新升级，不删除既有升级。完全卸载前请备份存档。
+
+### 1ml 滴管精准计量
+
+- 双击滴管，或右键选择「使用」，打开精准计量窗口；整数滑条和数值输入均支持 `1–1000 µl`。
+- 关闭窗口后仍按原版拖放操作：空滴管吸取，非空滴管挤出；单次转移不超过设定，也不超过来源余量或目标空间。
+- 计量值按每支滴管随存档保存；tooltip 在不足 1ml 时显示具体 `µl`，满管显示 `1 ml`。5ml 滴管和其他容器不受影响。
+
 ### 设置与语言
 
-- 在模组管理界面点齿轮打开设置：16 项功能（含「弹药制造」「一键上货」和「交易利润栏」）可独立开关，设置全局保存并对所有存档生效；预约去重和电话文案固定开启。关掉「弹药制造」后不会登记相关物品。可使用官方「恢复默认设置」和「应用」。设置只出现在该面板，按 F8 不再打开本模组设置。「锁定出售」是一键上货的附加功能，不另设开关。
+- 在模组管理界面点齿轮打开设置：18 项功能（含「弹药制造」「普通背包升级」「1ml 滴管精准计量」「一键上货」和「交易利润栏」）可独立开关，设置全局保存并对所有存档生效；预约去重和电话文案固定开启。关掉「弹药制造」后不会登记相关物品。可使用官方「恢复默认设置」和「应用」。设置只出现在该面板，按 F8 不再打开本模组设置。「锁定出售」是一键上货的附加功能，不另设开关。
 - 新增界面、电话、特性与提示支持游戏内 **11 种语言**，未支持的语言回退为英文。
 
 ---
 
 ## English Description
 
-**Version 1.7.5**  |  **Probably Stolen 0.46D**
+**Version 1.8.0**  |  **Probably Stolen 0.46D**
 
-### 1.7.5 Update
+### 1.8.0 Update
 
-- Fixed Lock for sale / Unlock for sale missing from the item context menu. It now uses a standalone native single-row window below the official menu and closes with it.
-- Preserves Pin and all existing buttons; the official context grid is no longer expanded, moved, or replaced.
-- Locks still persist per item type in the current save. One-click stocking skips locked types, while manual placement and selling remain unchanged. No extra toggle.
-- Item highlight outlines now follow occupied cells for a better fit on long, rotated, and irregular items.
+- Nine ordinary backpacks support three distinct size upgrades with Metal Ingots and up to five pages with Storage Bay Expansion Kits; all pages share size, and level, pages, and tab names persist per backpack.
+- Added precise measurement for the 1 ml dropper: double-click or right-click Use to set `1–1000 µl` with an integer slider or numeric input. Settings persist per dropper, and tooltips show exact `µl` below 1 ml.
+- One-click stocking now prefers an exact match to the remaining budget or selected cap, then falls back to largest-footprint-first. Tools inside toolboxes are excluded.
+- Exact-search candidate and state limits are editable through numeric input fields in the gear panel, defaulting to `96 / 5000`. Set either to `0` to disable exact search.
+- Fixed stacked ammo bypassing the budget check when merged into an existing counter stack. Excess or partial placements now roll back only the newly added items and units, preserving existing stacks.
+- Updated the Night Owl perk icon to a 36×36 green pixel owl.
+- The gear panel now has 18 independent feature toggles, including ordinary backpack upgrades and 1 ml dropper measurement.
 
 **An all-in-one mod for visitor scheduling, risk forecasts, item assistance, and nightly outings.**
 
@@ -111,7 +129,19 @@
 - 12 3D-printer chips cover all four calibers; each print job produces a filled Ammo Case containing 15 rounds of that type.
 - New Ammo Case: occupies a 3×3 inventory space and opens to a 5×3, 15-slot ammo-only grid. It can be placed inside other containers and sold with its contents. Ordinary merchants do not sell empty cases; printing produces a filled case.
 
+### Ordinary Backpack Upgrades
+
+- Nine ordinary backpacks have three distinct size upgrades using Metal Ingots. The Fanny Pack follows 3×3, 6×6, 8×8, then 10×10; every other backpack has its own size path.
+- Storage Bay Expansion Kits add one page to these backpacks per kit, up to five pages. All pages share the current size, and upgrading size or pages in either order gives the same result.
+- Size level, pages, and tab names persist per backpack instance. Disabling the feature only blocks new upgrades; back up the save before fully removing the mod.
+
+### 1 ml Dropper Measurement
+
+- Double-click the dropper or right-click Use to open the measurement window. Both the integer slider and numeric input support `1–1000 µl`.
+- Close the window and use the vanilla drag-and-drop flow: an empty dropper draws, while a non-empty one dispenses. Each transfer is limited by the selected dose, source remainder, and target free capacity.
+- The dose persists per dropper in the save. Tooltips show exact `µl` below 1 ml and `1 ml` when full. The 5 ml dropper and other containers are unchanged.
+
 ### Settings and Languages
 
-- Open this mod's gear in the Modding management screen for 16 independent feature toggles, including Ammo manufacturing, One-click stocking, and the Profit row. Settings are saved globally for all saves and can be restored to defaults or applied there. Appointment deduplication and phone dialogue are always enabled. Turning Ammo manufacturing off prevents those items from being registered. Settings appear only in that panel; F8 no longer opens this mod's settings. Lock-for-sale is a stocking add-on and has no extra toggle.
+- Open this mod's gear in the Modding management screen for 18 independent feature toggles, including Ammo manufacturing, Ordinary backpack upgrades, 1 ml dropper measurement, One-click stocking, and the Profit row. Settings are saved globally for all saves and can be restored to defaults or applied there. Appointment deduplication and phone dialogue are always enabled. Turning Ammo manufacturing off prevents those items from being registered. Settings appear only in that panel; F8 no longer opens this mod's settings. Lock-for-sale is a stocking add-on and has no extra toggle.
 - Added UI, phone text, perks, and notices support all **11 in-game languages**, with English fallback for unsupported languages.

@@ -177,42 +177,137 @@ namespace NextOpeningVisitors
             var onCounter = new HashSet<GameItem>(BackCounterItems());
             List<StockableItem> candidates = CollectCandidates(client, onCounter);
             candidates.Sort((a, b) => OneClickStockingRules.CompareCandidates(a.Key, b.Key));
+            List<StockableItem> allCandidates = candidates;
 
+            long currentSale = OfficialSaleTotal(client);
+            long? remainingBudget = OneClickStockingRules.RemainingBudget(
+                client.useClientBudget,
+                client.GetBudget(),
+                currentSale,
+                FeatureSettings.GetStockingBudgetAllowance());
+            var candidatesByKey = new Dictionary<StockCandidate, StockableItem>();
+            var sortedKeys = new List<StockCandidate>(candidates.Count);
+            foreach (StockableItem candidate in candidates)
+            {
+                candidatesByKey[candidate.Key] = candidate;
+                sortedKeys.Add(candidate.Key);
+            }
+            List<StockCandidate> selectedKeys = OneClickStockingRules.SelectGreedy(
+                sortedKeys,
+                remainingBudget,
+                CountFreeCells(counter));
+            var selected = new List<StockableItem>(selectedKeys.Count);
+            foreach (StockCandidate key in selectedKeys)
+                selected.Add(candidatesByKey[key]);
+            candidates = selected;
+
+            bool placementFailed = TryMoveCandidates(candidates, counter, client, onCounter);
+            bool exactTargetMissed = remainingBudget.HasValue &&
+                OfficialSaleTotal(client) < currentSale + remainingBudget.Value;
+            if (placementFailed || exactTargetMissed)
+                TryMoveCandidates(allCandidates, counter, client, onCounter);
+        }
+
+        private static bool TryMoveCandidates(
+            List<StockableItem> candidates,
+            GameGridInventory counter,
+            StoreClient client,
+            HashSet<GameItem> onCounter)
+        {
+            bool placementFailed = false;
             foreach (StockableItem candidate in candidates)
             {
                 GameItem item = candidate.Item;
                 if (item == null || onCounter.Contains(item)) continue;
                 GameInventory? originalParent = item.parentInventory;
+                long saleBefore = OfficialSaleTotal(client);
+                var counterBefore = new HashSet<GameItem>(counter.childItems);
+                SlotMarker? destination = counter.TryFindOneValidInventorySlot(item);
+                GameItem? stackTarget = destination?.targetItem;
+                int originalStackCount = stackTarget?.unitCount ?? 0;
+
                 int leftover = GraphUtils.TryAcceptAll(counter, item);
-                if (leftover > 0 || !IsOnCounter(item))
-                {
-                    if (leftover > 0 && IsOnCounter(item))
-                        Revert(item, originalParent);
-                    continue;
-                }
-
+                int stackAdded = stackTarget == null
+                    ? 0
+                    : OneClickStockingRules.StackTransferAmount(originalStackCount, stackTarget.unitCount);
+                bool directlyOnCounter = IsOnCounter(item);
+                bool mergedIntoCounterStack = stackTarget != null && stackAdded > 0;
                 long saleAfter = OfficialSaleTotal(client);
-                if (OneClickStockingRules.WouldExceedBudget(
-                        client.useClientBudget,
-                        client.GetBudget(),
-                        saleAfter,
-                        FeatureSettings.GetStockingBudgetAllowance()))
+                bool exceedsBudget = OneClickStockingRules.WouldExceedBudget(
+                    client.useClientBudget,
+                    client.GetBudget(),
+                    saleAfter,
+                    FeatureSettings.GetStockingBudgetAllowance());
+                bool accepted = OneClickStockingRules.IsPlacementAccepted(
+                    leftover, directlyOnCounter, mergedIntoCounterStack);
+
+                if (exceedsBudget || !accepted)
                 {
-                    Revert(item, originalParent);
+                    bool reverted = RevertCandidate(
+                        counter, counterBefore, item, originalParent, stackTarget, originalStackCount);
+                    placementFailed = true;
+                    if (!reverted || OfficialSaleTotal(client) > saleBefore)
+                    {
+                        NextOpeningVisitorsMod.Log?.Warning(
+                            "Could not completely revert an over-budget or partial stocking move; " +
+                            "further automatic moves were stopped for this pass. Item: " + item.identifier);
+                        return placementFailed;
+                    }
                     continue;
                 }
 
+                // A fully stacked source has no direct parent on the counter, but its
+                // newly added units are a real placement and were budget-checked above.
                 onCounter.Add(item);
             }
+            return placementFailed;
         }
 
-        private static void Revert(GameItem item, GameInventory? originalParent)
+        private static bool RevertCandidate(
+            GameGridInventory counter,
+            HashSet<GameItem> counterBefore,
+            GameItem item,
+            GameInventory? originalParent,
+            GameItem? stackTarget,
+            int originalStackCount)
         {
+            bool success = true;
+            if (stackTarget != null)
+            {
+                int added = OneClickStockingRules.StackTransferAmount(
+                    originalStackCount, stackTarget.unitCount);
+                if (added > 0)
+                    SlotMarker.StackItemUnchecked(stackTarget, item, added);
+                if (stackTarget.unitCount != originalStackCount) success = false;
+            }
+
+            // Partial placement can create a split clone rather than moving the source
+            // object. Return every new root introduced by this move, not only the source.
+            var introduced = new List<GameItem>();
+            foreach (GameItem placed in counter.childItems)
+                if (!counterBefore.Contains(placed)) introduced.Add(placed);
+            foreach (GameItem placed in introduced)
+                if (!Revert(placed, originalParent)) success = false;
+
+            if (!Revert(item, originalParent)) success = false;
+            return success;
+        }
+
+        private static bool Revert(GameItem item, GameInventory? originalParent)
+        {
+            if (item == null) return false;
+            if (originalParent != null && item.parentInventory == originalParent) return true;
             if (originalParent != null && GraphUtils.TryAcceptAll(originalParent, item) == 0 &&
                 item.parentInventory == originalParent)
-                return;
+                return true;
             if (EmporiumEntry.Instance != null)
-                GraphUtils.TryAcceptAll(EmporiumEntry.Instance.invElement, item);
+            {
+                GameGridInventory inventory = EmporiumEntry.Instance.invElement;
+                if (item.parentInventory == inventory) return true;
+                if (GraphUtils.TryAcceptAll(inventory, item) == 0 && item.parentInventory == inventory)
+                    return true;
+            }
+            return item.parentInventory != null && !IsOnCounter(item);
         }
 
         private static List<StockableItem> CollectCandidates(StoreClient client, HashSet<GameItem> onCounter)
@@ -242,6 +337,7 @@ namespace NextOpeningVisitors
             if (depth > MaxContainerDepth) return;
             if (!GeneralHelper.IsItemOwned(item)) return;
             if (item.IsTag(ItemBehindLockTag)) return;
+            if (IsInsideToolbox(item)) return;
             if (!OneClickStockingRules.MayStockItemFromCurrentLocation(IsInsideMachine(item)))
                 return;
 
@@ -302,7 +398,10 @@ namespace NextOpeningVisitors
                 item.IsGameItemType(OneClickStockingRules.MachineItemType) ||
                     item.HaveType(OneClickStockingRules.MachineItemType),
                 machineryPanel,
-                item.IsTag(OneClickStockingRules.RasTag));
+                item.IsTag(OneClickStockingRules.RasTag),
+                item.IsGameItemType(OneClickStockingRules.StorageItemType) ||
+                    item.HaveType(OneClickStockingRules.StorageItemType),
+                BackpackUpgradeRules.IsSupported(item.identifier));
         }
 
         private static bool IsInsideMachine(GameItem item)
@@ -319,6 +418,46 @@ namespace NextOpeningVisitors
                 depth++;
             }
             return OneClickStockingRules.IsInsideMachine(ancestors);
+        }
+
+        private static bool IsInsideToolbox(GameItem item)
+        {
+            GameInventory? inventory = item == null ? null : item.parentInventory;
+            int depth = 0;
+            while (inventory != null && depth < MaxContainerDepth)
+            {
+                if (inventory.IsTag(OneClickStockingRules.ToolboxSlotTag)) return true;
+                GameItem? parent = GraphUtils.FindParentType<GameItem>(inventory);
+                if (parent == null) break;
+                if (parent.IsTag(OneClickStockingRules.ToolboxTag)) return true;
+                inventory = parent.parentInventory;
+                depth++;
+            }
+            return false;
+        }
+
+        private static int CountFreeCells(GameGridInventory counter)
+        {
+            if (counter?.inventoryShape == null) return 0;
+            int free = 0;
+            for (int y = 0; y < counter.inventoryShape.height; y++)
+            {
+                for (int x = 0; x < counter.inventoryShape.width; x++)
+                {
+                    if (counter.inventoryShape.Get(x, y) != 0) continue;
+                    bool occupied = false;
+                    foreach (GameItem item in counter.childItems)
+                    {
+                        if (item.modifiedShape.Intersects(x, y))
+                        {
+                            occupied = true;
+                            break;
+                        }
+                    }
+                    if (!occupied) free++;
+                }
+            }
+            return free;
         }
 
         private static int CountOccupiedCells(GameItem item)

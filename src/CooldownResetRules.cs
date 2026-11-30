@@ -17,16 +17,9 @@ namespace NextOpeningVisitors
 
     internal static class CooldownResetRules
     {
-        private static readonly long[] ResetContactNumbers =
-        {
-            StorePhoneClient.RED_IMP_REP_NUMBER,
-            StorePhoneClient.MINING_NUMBER,
-            StorePhoneClient.PHARMA_NUMBER,
-            StorePhoneClient.CHEM_NUMBER,
-            StorePhoneClient.REV_MERCHANT_NUMBER
-        };
-
-        private static readonly IReadOnlyDictionary<long, string[]> AppointmentIds =
+        // Only the original IDs need a fallback map. Target discovery itself is
+        // dynamic: any Supplier or any contact with a non-empty alias is eligible.
+        private static readonly IReadOnlyDictionary<long, string[]> LegacyAppointmentIds =
             new Dictionary<long, string[]>
             {
                 { StorePhoneClient.RED_IMP_REP_NUMBER, new[] { "courrierRedImp", "courrierRedImpFree" } },
@@ -36,22 +29,39 @@ namespace NextOpeningVisitors
                 { StorePhoneClient.REV_MERCHANT_NUMBER, new[] { "wanted4Normal" } }
             };
 
-        internal static bool IsResetTarget(long number)
+        internal static bool IsResetTarget(bool isSupplier, int validAliasCount)
         {
-            return AppointmentIds.ContainsKey(number);
+            return isSupplier || validAliasCount > 0;
         }
 
-        internal static bool HasPendingAppointment(long number, IList<string> futureAppointments)
+        internal static bool HasUnknownAppointmentMapping(long number, IEnumerable<string>? aliases)
+        {
+            return !LegacyAppointmentIds.ContainsKey(number) && CountValidAliases(aliases) == 0;
+        }
+
+        internal static bool HasPendingAppointment(
+            long number,
+            IList<string> futureAppointments,
+            IEnumerable<string>? aliases)
         {
             if (futureAppointments == null) throw new ArgumentNullException(nameof(futureAppointments));
-            if (!AppointmentIds.TryGetValue(number, out string[]? identifiers)) return false;
+
+            var identifiers = new HashSet<string>(StringComparer.Ordinal);
+            if (LegacyAppointmentIds.TryGetValue(number, out string[]? legacy))
+            {
+                foreach (string identifier in legacy) identifiers.Add(identifier);
+            }
+            if (aliases != null)
+            {
+                foreach (string identifier in aliases)
+                {
+                    if (!string.IsNullOrWhiteSpace(identifier)) identifiers.Add(identifier);
+                }
+            }
 
             foreach (string appointment in futureAppointments)
             {
-                foreach (string identifier in identifiers)
-                {
-                    if (string.Equals(appointment, identifier, StringComparison.Ordinal)) return true;
-                }
+                if (identifiers.Contains(appointment)) return true;
             }
             return false;
         }
@@ -60,19 +70,29 @@ namespace NextOpeningVisitors
             IReadOnlyDictionary<long, T> contacts,
             IList<string> futureAppointments,
             Func<T, bool> isCoolingDown,
+            Func<T, bool> isMerchant,
+            Func<T, IEnumerable<string>?> getAliases,
             Action<T> reset)
         {
             if (contacts == null) throw new ArgumentNullException(nameof(contacts));
             if (futureAppointments == null) throw new ArgumentNullException(nameof(futureAppointments));
             if (isCoolingDown == null) throw new ArgumentNullException(nameof(isCoolingDown));
+            if (isMerchant == null) throw new ArgumentNullException(nameof(isMerchant));
+            if (getAliases == null) throw new ArgumentNullException(nameof(getAliases));
             if (reset == null) throw new ArgumentNullException(nameof(reset));
 
             int resetCount = 0;
             int skippedCount = 0;
-            foreach (long number in ResetContactNumbers)
+            foreach (KeyValuePair<long, T> entry in contacts)
             {
-                if (!contacts.TryGetValue(number, out T? contact)) continue;
-                if (HasPendingAppointment(number, futureAppointments))
+                T contact = entry.Value;
+                IEnumerable<string>? aliases = getAliases(contact);
+                if (!IsResetTarget(isMerchant(contact), CountValidAliases(aliases))) continue;
+
+                bool pending = HasPendingAppointment(entry.Key, futureAppointments, aliases);
+                bool unverified = futureAppointments.Count > 0 &&
+                    HasUnknownAppointmentMapping(entry.Key, aliases);
+                if (pending || unverified)
                 {
                     skippedCount++;
                     continue;
@@ -82,6 +102,17 @@ namespace NextOpeningVisitors
                 resetCount++;
             }
             return new CooldownResetResult(resetCount, skippedCount);
+        }
+
+        private static int CountValidAliases(IEnumerable<string>? aliases)
+        {
+            if (aliases == null) return 0;
+            int count = 0;
+            foreach (string identifier in aliases)
+            {
+                if (!string.IsNullOrWhiteSpace(identifier)) count++;
+            }
+            return count;
         }
     }
 }

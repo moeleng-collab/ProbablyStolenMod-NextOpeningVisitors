@@ -1,6 +1,6 @@
 # 物品高亮占格贴合技术手册
 
-- 版本身份：`1.7.5`（随本版本打包）
+- 版本身份：`1.7.6`（随本版本打包）
 - 目标游戏：《Probably Stolen》`0.46D`
 - 状态：**已实现并对账**（2026-11-28）。纯规则在 `src/DemandHighlightShapeRules.cs`，描边在 `src/DemandHighlightUI.cs` 的 `DemandHighlightFrame`。
 - 隶属功能：[顾客需求与治安盘查高亮](../features/demand-highlight.md)

@@ -115,6 +115,19 @@ namespace NextOpeningVisitors
             return saleTotalAfterPlacement > cap.Value;
         }
 
+        internal static bool IsPlacementAccepted(
+            int leftover,
+            bool itemDirectlyOnCounter,
+            bool mergedIntoCounterStack)
+        {
+            return leftover == 0 && (itemDirectlyOnCounter || mergedIntoCounterStack);
+        }
+
+        internal static int StackTransferAmount(int originalTargetCount, int currentTargetCount)
+        {
+            return Math.Max(0, currentTargetCount - originalTargetCount);
+        }
+
         internal static StockingBudgetAllowance ParseAllowanceOrDefault(string? text)
         {
             return TryParseAllowance(text, out StockingBudgetAllowance allowance)
@@ -160,8 +173,8 @@ namespace NextOpeningVisitors
 
         internal static int CompareCandidates(StockCandidate a, StockCandidate b)
         {
-            int density = CompareDensityDescending(a, b);
-            if (density != 0) return density;
+            int cells = b.Cells.CompareTo(a.Cells);
+            if (cells != 0) return cells;
             int sale = b.EstimatedSale.CompareTo(a.EstimatedSale);
             if (sale != 0) return sale;
             int id = string.CompareOrdinal(a.Identifier, b.Identifier);
@@ -174,16 +187,40 @@ namespace NextOpeningVisitors
             candidates.Sort(CompareCandidates);
         }
 
+        internal static int MaxExactStates => StockingSearchSettings.StateLimit;
+        internal static int MaxExactCandidates => StockingSearchSettings.CandidateLimit;
+
+        private readonly struct ExactState
+        {
+            internal ExactState(long previousSum, int candidateIndex, int cells)
+            {
+                PreviousSum = previousSum;
+                CandidateIndex = candidateIndex;
+                Cells = cells;
+            }
+
+            internal long PreviousSum { get; }
+            internal int CandidateIndex { get; }
+            internal int Cells { get; }
+        }
+
         /// <summary>
-        /// Greedy selection under an optional budget and a remaining-cell cap.
-        /// Does not reshape items or simulate official 2D packing / rotation.
-        /// Already-on-counter items must be omitted from <paramref name="sortedCandidates"/>.
+        /// Select an exact-budget subset first, then fall back to large-footprint-first
+        /// greedy selection when no exact subset exists. Does not reshape items or
+        /// simulate official 2D packing / rotation. Already-on-counter items must be
+        /// omitted from <paramref name="sortedCandidates"/>.
         /// </summary>
         internal static List<StockCandidate> SelectGreedy(
             IReadOnlyList<StockCandidate> sortedCandidates,
             long? remainingBudget,
             int remainingCells)
         {
+            if (remainingCells > 0 && remainingBudget.HasValue && remainingBudget.Value > 0)
+            {
+                List<StockCandidate>? exact = SelectExact(sortedCandidates, remainingBudget.Value, remainingCells);
+                if (exact != null) return exact;
+            }
+
             var chosen = new List<StockCandidate>();
             long usedBudget = 0L;
             int usedCells = 0;
@@ -200,30 +237,95 @@ namespace NextOpeningVisitors
             return chosen;
         }
 
+        private static List<StockCandidate>? SelectExact(
+            IReadOnlyList<StockCandidate> sortedCandidates,
+            long target,
+            int remainingCells)
+        {
+            if (MaxExactCandidates <= 0 || MaxExactStates <= 0) return null;
+
+            var states = new Dictionary<long, ExactState>
+            {
+                [0] = new ExactState(-1, -1, 0),
+            };
+            for (int index = 0; index < sortedCandidates.Count && index < MaxExactCandidates; index++)
+            {
+                StockCandidate candidate = sortedCandidates[index];
+                if (candidate.Cells <= 0 || candidate.EstimatedSale <= 0 || candidate.EstimatedSale > target)
+                    continue;
+
+                var additions = new List<KeyValuePair<long, ExactState>>();
+                foreach (KeyValuePair<long, ExactState> pair in states)
+                {
+                    long nextSum = pair.Key + candidate.EstimatedSale;
+                    if (nextSum > target) continue;
+                    int nextCells = pair.Value.Cells + candidate.Cells;
+                    if (nextCells > remainingCells) continue;
+                    if (states.TryGetValue(nextSum, out ExactState existing) && existing.Cells <= nextCells)
+                        continue;
+                    additions.Add(new KeyValuePair<long, ExactState>(
+                        nextSum, new ExactState(pair.Key, index, nextCells)));
+                }
+                foreach (KeyValuePair<long, ExactState> addition in additions)
+                    states[addition.Key] = addition.Value;
+
+                if (states.TryGetValue(target, out ExactState exact))
+                    return ReconstructExact(states, exact, sortedCandidates);
+                if (states.Count > MaxExactStates) break;
+            }
+            return null;
+        }
+
+        private static List<StockCandidate> ReconstructExact(
+            Dictionary<long, ExactState> states,
+            ExactState final,
+            IReadOnlyList<StockCandidate> sortedCandidates)
+        {
+            var chosen = new List<StockCandidate>();
+            long sum = final.PreviousSum;
+            int candidateIndex = final.CandidateIndex;
+            while (candidateIndex >= 0)
+            {
+                StockCandidate candidate = sortedCandidates[candidateIndex];
+                chosen.Add(candidate);
+                long previous = states[sum].PreviousSum;
+                candidateIndex = states[sum].CandidateIndex;
+                sum = previous;
+            }
+            chosen.Reverse();
+            return chosen;
+        }
+
         internal const string MachineryTag = "machinery";
         internal const string StandardMachineTag = "STANDARD_MACHINE_TAG";
         internal const string MachineItemType = "MACHINE";
+        internal const string StorageItemType = "STORAGE";
         internal const string RasTag = "RAS_TAG";
         internal const string RasWaterTankTag = "RAS_WATER_TANK_TAG";
         internal const string RasIdentifier = "ras";
         internal const string RasWaterTankIdentifier = "ras_water_tank";
+        internal const string ToolboxTag = "TOOLBOX_TAG";
+        internal const string ToolboxSlotTag = "TOOLBOX_SLOT_TAG";
 
         /// <summary>
         /// Official machine host: InitMachinery writes type MACHINE and tag
-        /// machinery; standard machines, RAS, and any item whose content window
-        /// is a MachineryPanelRow also count. Do not recurse into these.
+        /// machinery. A MachineryPanelRow also marks a machine only when the
+        /// item is not STORAGE. Expanded STORAGE bays use the same panel type
+        /// but remain ordinary containers whose contents may be stocked.
         /// </summary>
         internal static bool IsMachineHost(
             bool hasMachineryTag,
             bool hasStandardMachineTag,
             bool hasMachineItemType,
             bool contentWindowIsMachineryPanelRow,
-            bool hasRasTag)
+            bool hasRasTag,
+            bool hasStorageItemType = false,
+            bool hasExpandableBackpack = false)
         {
             return hasMachineryTag
                 || hasStandardMachineTag
                 || hasMachineItemType
-                || contentWindowIsMachineryPanelRow
+                || (contentWindowIsMachineryPanelRow && !hasStorageItemType && !hasExpandableBackpack)
                 || hasRasTag;
         }
 
@@ -238,6 +340,16 @@ namespace NextOpeningVisitors
             for (int i = 0; i < ancestorIsMachineHost.Count; i++)
             {
                 if (ancestorIsMachineHost[i]) return true;
+            }
+            return false;
+        }
+
+        internal static bool IsInsideToolbox(IReadOnlyList<bool>? ancestorIsToolbox)
+        {
+            if (ancestorIsToolbox == null) return false;
+            for (int i = 0; i < ancestorIsToolbox.Count; i++)
+            {
+                if (ancestorIsToolbox[i]) return true;
             }
             return false;
         }

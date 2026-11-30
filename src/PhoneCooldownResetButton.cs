@@ -120,6 +120,8 @@ namespace NextOpeningVisitors
                     PlayerStore.Instance.PhoneClientDict,
                     PlayerStore.Instance.futurStoreClientIdQueue,
                     client => client.phoneState == StorePhoneClient.PhoneState.Cooldown,
+                    client => client.phoneClientType == StorePhoneClient.PhoneClientType.Supplier,
+                    client => client.alias,
                     client =>
                     {
                         client.currentCooldown = 0;

@@ -7,6 +7,8 @@ namespace NextOpeningVisitors
     {
         internal const string ModId = "nextopeningvisitors";
         internal const string StockingBudgetAllowanceKey = "stockingBudgetAllowance";
+        internal const string StockingExactCandidateLimitKey = "stockingExactCandidateLimit";
+        internal const string StockingExactStateLimitKey = "stockingExactStateLimit";
         private const string LegacySaveKey = "nextopeningvisitors.feature_settings.v1";
 
         private static readonly (string SectionKey, ModFeature[] Features)[] Groups =
@@ -35,7 +37,9 @@ namespace NextOpeningVisitors
             }),
             ("ui.groupItems", new[]
             {
-                ModFeature.AmmoManufacturing
+                ModFeature.AmmoManufacturing,
+                ModFeature.BackpackUpgrade,
+                ModFeature.DropperMeasurement
             }),
             ("ui.groupTrade", new[]
             {
@@ -48,6 +52,8 @@ namespace NextOpeningVisitors
         private static readonly Dictionary<ModFeature, ConfigEntry<bool>> _entries =
             new Dictionary<ModFeature, ConfigEntry<bool>>();
         private static ConfigEntry<string>? _stockingAllowanceEntry;
+        private static ConfigEntry<int>? _stockingExactCandidateEntry;
+        private static ConfigEntry<int>? _stockingExactStateEntry;
         private static bool _active;
         private static bool _configRegistered;
         private static bool _applying;
@@ -103,6 +109,7 @@ namespace NextOpeningVisitors
             }
 
             RegisterStockingBudgetAllowance(config, locale);
+            RegisterStockingSearchLimits(config, locale);
             _configRegistered = true;
             ModHook.OnModConfigApplied += HandleModConfigApplied;
         }
@@ -187,6 +194,12 @@ namespace NextOpeningVisitors
         {
             foreach (KeyValuePair<ModFeature, ConfigEntry<bool>> pair in _entries)
                 _state.Set(pair.Key, pair.Value.Value);
+            if (_stockingExactCandidateEntry != null)
+                ApplyStockingSearchLimit(_stockingExactCandidateEntry, _stockingExactCandidateEntry.Value,
+                    StockingSearchSettings.ClampCandidateLimit, value => StockingSearchSettings.CandidateLimit = value);
+            if (_stockingExactStateEntry != null)
+                ApplyStockingSearchLimit(_stockingExactStateEntry, _stockingExactStateEntry.Value,
+                    StockingSearchSettings.ClampStateLimit, value => StockingSearchSettings.StateLimit = value);
         }
 
         private static void ApplyFeature(ModFeature feature)
@@ -232,6 +245,9 @@ namespace NextOpeningVisitors
                         AmmoItemRegistration.Register,
                         AmmoItemRegistration.Unregister);
                     break;
+                case ModFeature.DropperMeasurement:
+                    DropperMeasurementUI.SetEnabled(IsEnabled(feature));
+                    break;
                 case ModFeature.OneClickStocking:
                 case ModFeature.TradeProfitRow:
                     TradeTabletUI.NotifySettingsChanged();
@@ -262,6 +278,51 @@ namespace NextOpeningVisitors
                 entry.Set(normalized);
 
             entry.OnChanged += OnStockingAllowanceChanged;
+        }
+
+        private static void RegisterStockingSearchLimits(ModConfig config, string locale)
+        {
+            string section = FeatureSettingsLocalization.Get("ui.groupTrade", locale);
+            // The official window renders ranged integers as sliders without a value label.
+            // Leaving HasRange false selects its native text input; clamp in this mod instead.
+            ConfigEntry<int> candidateEntry = config.Define(
+                StockingExactCandidateLimitKey,
+                StockingSearchSettings.DefaultCandidateLimit,
+                section,
+                () => StockingSearchLocalization.Get("ui.exactCandidateLimit", SafeLocaleCode()),
+                tooltip: () => StockingSearchLocalization.Get("ui.exactCandidateLimit.tooltip", SafeLocaleCode()));
+            _stockingExactCandidateEntry = candidateEntry;
+            ApplyStockingSearchLimit(candidateEntry, candidateEntry.Value,
+                StockingSearchSettings.ClampCandidateLimit, value => StockingSearchSettings.CandidateLimit = value);
+            candidateEntry.OnChanged += value => ApplyStockingSearchLimit(candidateEntry, value,
+                StockingSearchSettings.ClampCandidateLimit, normalized => StockingSearchSettings.CandidateLimit = normalized);
+
+            ConfigEntry<int> stateEntry = config.Define(
+                StockingExactStateLimitKey,
+                StockingSearchSettings.DefaultStateLimit,
+                section,
+                () => StockingSearchLocalization.Get("ui.exactStateLimit", SafeLocaleCode()),
+                tooltip: () => StockingSearchLocalization.Get("ui.exactStateLimit.tooltip", SafeLocaleCode()));
+            _stockingExactStateEntry = stateEntry;
+            ApplyStockingSearchLimit(stateEntry, stateEntry.Value,
+                StockingSearchSettings.ClampStateLimit, value => StockingSearchSettings.StateLimit = value);
+            stateEntry.OnChanged += value => ApplyStockingSearchLimit(stateEntry, value,
+                StockingSearchSettings.ClampStateLimit, normalized => StockingSearchSettings.StateLimit = normalized);
+        }
+
+        private static void ApplyStockingSearchLimit(
+            ConfigEntry<int> entry,
+            int value,
+            Func<int, int> clamp,
+            Action<int> apply)
+        {
+            int normalized = clamp(value);
+            if (normalized != entry.Value)
+            {
+                entry.Set(normalized);
+                return;
+            }
+            apply(normalized);
         }
 
         private static void OnStockingAllowanceChanged(string value)

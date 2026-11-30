@@ -3,9 +3,9 @@ using System.Runtime.Versioning;
 
 [assembly: AssemblyCompany("NextOpeningVisitors")]
 [assembly: AssemblyConfiguration("Release")]
-[assembly: AssemblyFileVersion("1.7.5.0")]
-[assembly: AssemblyInformationalVersion("1.7.5")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyInformationalVersion("1.8.0")]
 [assembly: AssemblyProduct("Next Opening Visitors")]
 [assembly: AssemblyTitle("NextOpeningVisitors")]
-[assembly: AssemblyVersion("1.7.5.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
 [assembly: TargetFramework(".NETStandard,Version=v2.1")]

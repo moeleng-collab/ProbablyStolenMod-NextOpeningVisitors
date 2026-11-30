@@ -23,7 +23,9 @@ namespace NextOpeningVisitors
         ArrivalIdentityAlert = 14,
         AmmoManufacturing = 15,
         OneClickStocking = 16,
-        TradeProfitRow = 17
+        TradeProfitRow = 17,
+        BackpackUpgrade = 18,
+        DropperMeasurement = 19
     }
 
     internal static class FeatureCatalog
@@ -45,11 +47,17 @@ namespace NextOpeningVisitors
             ModFeature.ArrivalIdentityAlert,
             ModFeature.AmmoManufacturing,
             ModFeature.OneClickStocking,
-            ModFeature.TradeProfitRow
+            ModFeature.TradeProfitRow,
+            ModFeature.BackpackUpgrade,
+            ModFeature.DropperMeasurement
         };
 
         internal static string Label(ModFeature feature, string localeCode)
         {
+            if (feature == ModFeature.BackpackUpgrade)
+                return BackpackUpgradeLocalization.FeatureLabel(localeCode);
+            if (feature == ModFeature.DropperMeasurement)
+                return DropperMeasurementLocalization.FeatureLabel(localeCode);
             return FeatureSettingsLocalization.Label(feature, localeCode);
         }
     }

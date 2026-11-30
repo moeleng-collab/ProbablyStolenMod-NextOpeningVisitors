@@ -1,6 +1,6 @@
 # 一键上货与交易利润栏技术手册
 
-- 当前状态：已随 1.7.4 纳入本地发布包。**已实现并对账**（2026-11-27）。下列文件与钩子已存在于工作区。用户实机试玩后已修正交易平板布局（等宽居中双按钮；利润行显示时同步上移 `separatorBottom` 与 footer），清单版本仍为 `1.7.3`。已覆盖安装到 `Mods/NextOpeningVisitors/`（2026-11-27 15:10 CST Asia/Shanghai，含总价值上限）。修正后的布局及此前未测的游戏内行为仍待复验。一键上货总价值上限（四档可调节项）已按设计文档与本手册第 3.2、第 6 节实现，清单版本仍为 `1.7.3`。齿轮下拉与高于预算档的游戏内行为仍待复验。利润行公式已按用户 2026-11-27 15:44 / 15:46 反馈实现（有 `BOUGHT_PRICE_TAG` 用实付，否则用 `GetBaseValue()`）。2026-11-27 16:08 用户进一步锁定买空瓶再自灌的混合成本（空瓶实付 + 自灌液体的官方基础价）；此为现有利润行补充修正，不是新功能、不加新开关、不升版本。已按该规格实现（2026-11-27 16:14 CST Asia/Shanghai 已构建并通过测试与扫描；DLL 351,232 字节，SHA-256 `8db8d59dc1d48c245bd5d852e539bee2ded2fe84e05f7aa6e102932e61c4cb29`）。当时游戏仍在运行（PID 20692），故未覆盖安装 `Mods/`（Mods 仍为 15:10 的上限构建，349,184 字节，SHA-256 `7f0cd114318ed4efdd9b420404774a3e9c1dd3cbd18624ef4d5925e6968c08e0`）。15:52 尚未含本条的构建（350,720 字节，`de86e45f…`）不得再安装。关闭游戏后应安装 16:14 这份 DLL。
+- 当前状态：已随 1.7.6 打包。`IsMachineHost` 增加 `STORAGE` 类型豁免，扩建储物箱内商品可递归；机器标签、MACHINE 与 RAS 仍优先。用户于 2026-11-28 20:44 实机确认修复生效。此前：下列文件与钩子已存在于工作区。用户实机试玩后已修正交易平板布局（等宽居中双按钮；利润行显示时同步上移 `separatorBottom` 与 footer），清单版本仍为 `1.7.3`。已覆盖安装到 `Mods/NextOpeningVisitors/`（2026-11-27 15:10 CST Asia/Shanghai，含总价值上限）。修正后的布局及此前未测的游戏内行为仍待复验。一键上货总价值上限（四档可调节项）已按设计文档与本手册第 3.2、第 6 节实现，清单版本仍为 `1.7.3`。齿轮下拉与高于预算档的游戏内行为仍待复验。利润行公式已按用户 2026-11-27 15:44 / 15:46 反馈实现（有 `BOUGHT_PRICE_TAG` 用实付，否则用 `GetBaseValue()`）。2026-11-27 16:08 用户进一步锁定买空瓶再自灌的混合成本（空瓶实付 + 自灌液体的官方基础价）；此为现有利润行补充修正，不是新功能、不加新开关、不升版本。已按该规格实现（2026-11-27 16:14 CST Asia/Shanghai 已构建并通过测试与扫描；DLL 351,232 字节，SHA-256 `8db8d59dc1d48c245bd5d852e539bee2ded2fe84e05f7aa6e102932e61c4cb29`）。当时游戏仍在运行（PID 20692），故未覆盖安装 `Mods/`（Mods 仍为 15:10 的上限构建，349,184 字节，SHA-256 `7f0cd114318ed4efdd9b420404774a3e9c1dd3cbd18624ef4d5925e6968c08e0`）。15:52 尚未含本条的构建（350,720 字节，`de86e45f…`）不得再安装。关闭游戏后应安装 16:14 这份 DLL。
 - 目标游戏：《Probably Stolen》`0.46D`
 - 对应需求规格：[一键上货与交易利润栏](../features/one-click-stocking-and-profit.md)
 - 附加能力：[锁定出售技术手册](lock-for-sale.md)（不新增开关；收集候选时排除已锁定 `identifier`）
@@ -150,11 +150,11 @@ LiquidContainerItemCost(hasPurchasePrice, paid, emptyBase, filledBase, isEmpty)
 1. 再检查开关、`Mode.Buying`、显式意图排除、`IsTradeLocked`、`isBusinessComplete`。任一失败则直接返回（按钮本应禁用）。
 2. 读取当前官方可出售集合与 `currentSale = SumOfficialNegotiated(S)`、`budget`，以及齿轮中的 `StockingBudgetAllowance`（上货关闭时本流程不会执行）。
 3. 若启用预算且 `currentSale >= AllowedSaleCap(...)`，停止。
-4. 扫描主库存根物品；对未上锁、非盘查阻拦的**普通容器**递归子物品（引用去重，深度上限 32）。跳过后柜台已有物品。**不得**递归进入官方机器（宿主判定：`IsTag("machinery")`，或 `STANDARD_MACHINE_TAG`，或 `IsGameItemType("MACHINE")`，或 `contentWindow.childElement` 为 `MachineryPanelRow`，或 `RAS_TAG`）。父级链上有机器宿主的物品一律跳过，包括循环水养殖系统已安装水箱 `ras_water_tank`（`RAS_WATER_TANK_TAG`，官方槽位禁止手拆）、鱼缸格子、滤芯、饲料、电池、屠宰槽及加工中的输入/输出。不得把机器库存加为来源。若整机本身可被顾客购买，可将整机作为一件上柜后返回，仍不拆内部件。
+4. 扫描主库存根物品；对未上锁、非盘查阻拦的**普通容器**递归子物品（引用去重，深度上限 32）。跳过后柜台已有物品。**不得**递归进入官方机器（宿主判定：`IsTag("machinery")`，或 `STANDARD_MACHINE_TAG`，或 `IsGameItemType("MACHINE")`，或 `RAS_TAG`，以及非 `STORAGE` 类型物品的 `contentWindow.childElement` 为 `MachineryPanelRow`）。`STORAGE` 类型是官方储物箱，不是机器：扩建后虽然窗口也变为 `MachineryPanelRow`，仍必须递归其中的日用品。父级链上有真正机器宿主的物品一律跳过，包括循环水养殖系统已安装水箱 `ras_water_tank`（`RAS_WATER_TANK_TAG`，官方槽位禁止手拆）、鱼缸格子、滤芯、饲料、电池、屠宰槽及加工中的输入/输出。不得把机器库存加为来源。若整机本身可被顾客购买，可将整机作为一件上柜后返回，仍不拆内部件。
 5. 过滤：必须 `IsItemOwned` 且 `IsClientBuyingThisItem(item)`。整箱可售则把箱子作为一件，不再单独取出其子物。
 6. 按 3.3 排序。
-7. 对每个候选：记下 `originalParent`；调用 `MoveItemToBackCounter`；若返回剩余 > 0 或物品未进入 `backInvinvElement`，视为失败并跳过（必要时尝试撤回）。
-8. 重新计算官方总计。若超过所选上限，撤回该件到 `originalParent`，失败则撤回主库存，然后继续下一件（不中断整个循环，除非出现无法安全继续的异常）。
+7. 对每个候选：记下 `originalParent`、操作前官方总计、柜台根物品快照、`TryFindOneValidInventorySlot` 的预期堆叠目标和原 `unitCount`，再调用 `GraphUtils.TryAcceptAll`。官方 `SlotMarker.StackItemUnchecked` 在全部合并时会把来源 `unitCount` 降为 0 并从原库存 Expel，因此来源不再直接位于柜台并不代表没有放入；部分放入还可能产生分裂克隆。直接根物品、堆叠新增量或两者任一存在，均按实际结果判断。
+8. 无论直接放入还是堆叠合并，都重新计算官方总计。若超过所选上限或未完整放入，先按差额用官方 `StackItemUnchecked` 将堆叠新增量退回来源，再撤回本次新增的根物品／分裂克隆到 `originalParent`，失败退回主库存。不得撤走柜台原有堆叠。复核总额回到该件操作前数值后继续下一件；撤回不完整则记录警告并停止本回合后续自动移动。
 9. 循环结束。调用 `NegociationUIManager.Instance.RefreshUI()`（或等价的官方刷新），让总计、利润、出售件数更新。
 10. 全程不调用出售/确认成交 API。利润计算只读。
 
