@@ -156,5 +156,17 @@ namespace NextOpeningVisitors
             spec = default;
             return false;
         }
+
+        // Chips still print the generic ammo_case item, but the printer UI must
+        // not use that shared display name or every chip looks identical.
+        internal static bool UsesQualifiedAmmoCaseTitle(string? chipId, string? targetItemId)
+        {
+            return targetItemId == AmmoCase && TryGetChip(chipId ?? "", out _);
+        }
+
+        internal static string? PrinterRecipeAmmoId(string? chipId)
+        {
+            return TryGetChip(chipId ?? "", out ChipSpec spec) ? spec.TargetAmmoId : null;
+        }
     }
 }

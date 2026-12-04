@@ -25,7 +25,11 @@ namespace NextOpeningVisitors
         OneClickStocking = 16,
         TradeProfitRow = 17,
         BackpackUpgrade = 18,
-        DropperMeasurement = 19
+        DropperMeasurement = 19,
+        PrinterChipConfig = 20,
+        SelectiveContaminantAdsorbent = 21,
+        PitcherFilterSwap = 22,
+        LargeChemJars = 23
     }
 
     internal static class FeatureCatalog
@@ -49,7 +53,11 @@ namespace NextOpeningVisitors
             ModFeature.OneClickStocking,
             ModFeature.TradeProfitRow,
             ModFeature.BackpackUpgrade,
-            ModFeature.DropperMeasurement
+            ModFeature.DropperMeasurement,
+            ModFeature.PrinterChipConfig,
+            ModFeature.SelectiveContaminantAdsorbent,
+            ModFeature.PitcherFilterSwap,
+            ModFeature.LargeChemJars
         };
 
         internal static string Label(ModFeature feature, string localeCode)

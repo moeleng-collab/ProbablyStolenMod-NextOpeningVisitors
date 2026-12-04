@@ -20,7 +20,7 @@
 | 功能 | 当前行为与实现 | 主要源码 |
 | --- | --- | --- |
 | 夜猫子开局特性与动态第三方地点兼容 | [夜猫子](features/night-owl.md) | `NightOwlRules.cs`、`NightOwlController.cs`、`NightOwlLocalization.cs` |
-| 模组管理齿轮与 18 项全局独立开关 | [功能开关](features/feature-settings.md) | `FeatureSettingsState.cs`、`FeatureSettingsStore.cs`、`FeatureSettings.cs` |
+| 模组管理齿轮与 22 项全局独立开关 | [功能开关](features/feature-settings.md) | `FeatureSettingsState.cs`、`FeatureSettingsStore.cs`、`FeatureSettings.cs` |
 | 下一次开店到访、预约去重与稳定置顶 | [访客调度](features/visitor-scheduling.md) | `VisitorRules.cs`、`NextOpeningVisitorsMod.cs` |
 | 五位联系人冷却清除与预约保护 | [电话冷却清除](features/phone-cooldown.md) | `CooldownResetRules.cs`、`PhoneCooldownResetButton.cs` |
 | 供货商与奥丁电话文案及语言回退 | [电话本地化](features/phone-localization.md) | `PhoneDialogueTextRules.cs`、`PhoneDialogueTextPatch.cs` |
@@ -35,13 +35,16 @@
 | 锁定出售（一键上货附加） | [锁定出售](features/lock-for-sale.md) | `LockForSaleRules.cs`、`LockForSaleStore.cs`、`LockForSaleMenu.cs` |
 | 普通背包尺寸与页数升级 | [更新说明](v1.8.0-update.md)、[技术手册](technical/backpack-upgrade.md) | `src/inventory/BackpackUpgrade*` |
 | 1ml 滴管 1–1000 µl 精准计量 | [功能手册](features/dropper-measurement.md)、[技术手册](technical/dropper-measurement.md) | `DropperMeasurementRules.cs`、`DropperMeasurementAdapter.cs`、`DropperMeasurementUI.cs` |
+| 3D 打印机芯片配置 | [功能手册](features/3d-printer-chip-config.md)、[技术手册](technical/3d-printer-chip-config.md) | src/printer/ |
+| 污染物精准吸附与水壶滤芯直接替换 | [功能手册](features/selective-contaminant-adsorbent.md)、[技术手册](technical/selective-contaminant-adsorbent.md) | SelectiveAdsorbent*、PitcherFilterSwap* |
+| 大罐梦尘与咖啡因含片 | [功能手册](features/large-dream-dust-and-caffeine-jars.md)、[技术说明](technical/large-dream-dust-and-caffeine-jars.md) | src/jars/ |
 
 每份功能手册只记录该功能需要的内容，章节可按功能裁剪，不机械保留空模板。自动化结果的全局数字统一放在当前验证记录中，功能手册只列覆盖范围和本功能游戏内验收项。
 
 
-## 计划中的功能
+## 已随 1.8.2 发布的功能
 
-- 污染物精准吸附：新增重金属吸附剂与化学污染物吸附剂，按组分 ID 从液体容器中定向清除对应杂质，不改原版滤芯孔径规则。规格见[功能手册](features/selective-contaminant-adsorbent.md)和[技术手册](technical/selective-contaminant-adsorbent.md)。尚未实现。
+3D 打印机芯片配置、污染物精准吸附、水壶滤芯直接替换、大罐梦尘与咖啡因含片已随 1.8.2 纳入正式包，详见[1.8.2 更新说明](v1.8.2-update.md)与[1.8.2 发布记录](validation/v1.8.2.md)。游戏内专项验收仍以验证记录为准。
 
 普通背包尺寸与页数升级已随 1.8.0 写入源码，详见[1.8.0 更新说明](v1.8.0-update.md)。
 
@@ -49,6 +52,8 @@
 
 - [公共工程说明](shared-engineering.md)：事实源、三层架构、主线程、生命周期、构建、禁用、发布包与兼容约束。
 - [当前验证记录](validation/current.md)：当前版本的规则测试、构建、扫描、全局游戏内未测项和发布记录模板。
+- [1.8.2 发布记录](validation/v1.8.2.md)：3D 打印机芯片配置、精准吸附、水壶滤芯替换、大罐药品；工坊上传留给用户。
+- [1.8.1 发布记录](validation/v1.8.1.md)：背包升级提示与开关、一键上货拆分及预算修复。
 - [1.8.0 发布记录](validation/v1.8.0.md)：9 种普通背包三级尺寸与最多 5 页升级；本地安装已完成，游戏内验收待执行。
 - [1.7.6 发布记录](validation/v1.7.6.md)：扩建储物箱内日用品一键上货修复；工坊上传留给用户。
 - [1.7.5 发布记录](validation/v1.7.5.md)：右键锁定出售独立窗口与占格外轮廓高亮修复；工坊上传留给用户。
@@ -72,6 +77,7 @@
 
 ## 历史版本快照
 
+- [1.8.2 更新说明](v1.8.2-update.md)
 - [1.8.0 更新说明](v1.8.0-update.md)
 - [1.7.6 更新说明](v1.7.6-update.md)
 - [1.7.5 更新说明](v1.7.5-update.md)

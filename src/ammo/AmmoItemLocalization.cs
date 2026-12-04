@@ -19,6 +19,12 @@ namespace NextOpeningVisitors
                 case "shotgun_ammo": return Pick(localeCode, "12号口径弹药", "12ゲージ弾薬", "12-Gauge-Munition", "Патроны 12 калибра", "Munitions calibre 12", "Munición del calibre 12", "Amunicja kalibru 12", "Munição calibre 12", "12게이지 탄약", "Munizioni calibro 12", "12 gauge Ammunition");
                 case "shotgun_ammo_p": return Pick(localeCode, "12号口径弹药（穿甲）", "12ゲージ弾薬（装甲貫通）", "12-Gauge-Munition (AP)", "Патроны 12 калибра (ББ)", "Munitions calibre 12 (AP)", "Munición del calibre 12 (AP)", "Amunicja kalibru 12 (AP)", "Munição calibre 12 (AP)", "12게이지 탄약(철갑)", "Munizioni calibro 12 (AP)", "12 gauge Ammunition (AP)");
                 case "shotgun_ammo_nl": return Pick(localeCode, "12号口径弹药（非致命）", "12ゲージ弾薬（非致死）", "12-Gauge-Munition (nicht tödlich)", "Патроны 12 калибра (нелетальные)", "Munitions calibre 12 (non létales)", "Munición del calibre 12 (no letal)", "Amunicja kalibru 12 (nieśmiercionośna)", "Munição calibre 12 (não letal)", "12게이지 탄약(비치사)", "Munizioni calibro 12 (non letali)", "12 gauge Ammunition (Non-Lethal)");
+                case "small_pistol_ammo": return Pick(localeCode, ".22 SR弹药", ".22 SR弾薬", ".22-SR-Munition", "Патроны .22 SR", "Munitions .22 SR", "Munición .22 SR", "Amunicja .22 SR", "Munição .22 SR", ".22 SR 탄약", "Munizioni .22 SR", ".22 SR Ammunition");
+                case "small_pistol_ammo_p": return Pick(localeCode, ".22 SR弹药（穿甲）", ".22 SR弾薬（装甲貫通）", ".22-SR-Munition (AP)", "Патроны .22 SR (ББ)", "Munitions .22 SR (AP)", "Munición .22 SR (AP)", "Amunicja .22 SR (AP)", "Munição .22 SR (AP)", ".22 SR 탄약(철갑)", "Munizioni .22 SR (AP)", ".22 SR Ammunition (AP)");
+                case "small_pistol_ammo_nl": return Pick(localeCode, ".22 SR弹药（非致命）", ".22 SR弾薬（非致死）", ".22-SR-Munition (nicht tödlich)", "Патроны .22 SR (нелетальные)", "Munitions .22 SR (non létales)", "Munición .22 SR (no letal)", "Amunicja .22 SR (nieśmiercionośna)", "Munição .22 SR (não letal)", ".22 SR 탄약(비치사)", "Munizioni .22 SR (non letali)", ".22 SR Ammunition (Non-Lethal)");
+                case "heavy_pistol_ammo": return Pick(localeCode, "10毫米弹药", "10mm弾薬", "10-mm-Munition", "Патроны 10 мм", "Munitions 10 mm", "Munición de 10 mm", "Amunicja 10 mm", "Munição 10 mm", "10mm 탄약", "Munizioni da 10 mm", "10mm Ammunition");
+                case "heavy_pistol_ammo_p": return Pick(localeCode, "10毫米弹药（穿甲）", "10mm弾薬（装甲貫通）", "10-mm-Munition (AP)", "Патроны 10 мм (ББ)", "Munitions 10 mm (AP)", "Munición de 10 mm (AP)", "Amunicja 10 mm (AP)", "Munição 10 mm (AP)", "10mm 탄약(철갑)", "Munizioni da 10 mm (AP)", "10mm Ammunition (AP)");
+                case "heavy_pistol_ammo_nl": return Pick(localeCode, "10毫米弹药（非致命）", "10mm弾薬（非致死）", "10-mm-Munition (nicht tödlich)", "Патроны 10 мм (нелетальные)", "Munitions 10 mm (non létales)", "Munición de 10 mm (no letal)", "Amunicja 10 mm (nieśmiercionośna)", "Munição 10 mm (não letal)", "10mm 탄약(비치사)", "Munizioni da 10 mm (non letali)", "10mm Ammunition (Non-Lethal)");
                 default: return id;
             }
         }
@@ -110,6 +116,49 @@ namespace NextOpeningVisitors
         {
             localeCode ??= CurrentLocale();
             return Pick(localeCode, "一只用来存放弹药的金属盒。", "弾薬を入れる金属製のケース。", "Ein Metallkasten zur Aufbewahrung von Munition.", "Металлический ящик для хранения боеприпасов.", "Un coffret métallique pour ranger des munitions.", "Una caja de metal para guardar munición.", "Metalowa skrzynka do przechowywania amunicji.", "Uma caixa de metal para guardar munição.", "탄약을 담는 금속 상자입니다.", "Un contenitore di metallo per munizioni.", "A metal case that holds ammunition.");
+        }
+
+
+        internal static string AmmoCaseRecipeTitle(string ammoName, string? localeCode = null)
+        {
+            localeCode ??= CurrentLocale();
+            string format = Pick(localeCode,
+                "弹药盒（{0}）",
+                "弾薬ケース（{0}）",
+                "Munitionskasten ({0})",
+                "Ящик для патронов ({0})",
+                "Caisse à munitions ({0})",
+                "Caja de munición ({0})",
+                "Skrzynka na amunicję ({0})",
+                "Caixa de munição ({0})",
+                "탄약 상자({0})",
+                "Cassa per munizioni ({0})",
+                "Ammo Case ({0})");
+            return string.Format(format, ammoName ?? "");
+        }
+
+        // Printer list / selected-recipe labels. The generic ammo_case item name
+        // stays unchanged; only these chip recipe titles name the cartridge.
+        internal static string PrinterRecipeTitle(
+            string chipKey,
+            string? targetItemId,
+            string? targetDisplayName,
+            string? ammoDisplayName,
+            string? chipItemName,
+            string? localeCode = null)
+        {
+            string ammo = (ammoDisplayName ?? string.Empty).Trim();
+            if (AmmoItemIds.UsesQualifiedAmmoCaseTitle(chipKey, targetItemId) && ammo.Length > 0)
+            {
+                string title = AmmoCaseRecipeTitle(ammo, localeCode);
+                if (!string.IsNullOrWhiteSpace(title))
+                    return title;
+            }
+            if (!string.IsNullOrWhiteSpace(targetDisplayName))
+                return targetDisplayName!;
+            if (!string.IsNullOrWhiteSpace(chipItemName))
+                return chipItemName!;
+            return chipKey ?? string.Empty;
         }
 
         internal static string Pick(string? localeCode, string zh, string ja, string de, string ru, string fr, string es, string pl, string ptBR, string ko, string it, string en)

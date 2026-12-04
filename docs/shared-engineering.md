@@ -36,7 +36,7 @@
 `NextOpeningVisitorsMod` 负责：
 
 - `Init(ModManifest)`：创建 `ModLog`；
-- `OnEnable()`：注册“夜猫子”开局特性，启用 Mod 总开关，通过官方 `ModHelper.GetConfig` 登记全局功能开关并按其值启停各功能（含是否登记弹药物品），订阅普通背包提示、读档、新档和日醒事件，记录 `v1.8.0` 初始化日志；
+- `OnEnable()`：注册“夜猫子”开局特性，启用 Mod 总开关，通过官方 `ModHelper.GetConfig` 登记全局功能开关并按其值启停各功能（含是否登记弹药物品），订阅普通背包提示、读档、新档和日醒事件，记录 `v1.8.2` 初始化日志；
 - `OnDisable()`：先停用并注销“夜猫子”，再使全部功能判断失效并清理各 UI、宿主和自动电话，随后退订事件并记录日志；
 - 读档与新档事件：加载对应存档的独立功能设置并应用，再恢复自动服务和荧光莓鉴定记录。“夜猫子”直接读取原生开局特性和地点状态，不另设读档恢复步骤。
 
@@ -45,7 +45,7 @@
 | 领域 | 目标／事件 | 功能手册 |
 | --- | --- | --- |
 | 夜猫子特性与外出 | `ModHelper.AddStartingPerk`、`StoreDoor.OnClick / GetTooltip`、`MapUIManager.Travel`、`TransitUI.BuildCard / Select` | [夜猫子](features/night-owl.md) |
-| 模组管理齿轮设置 | 官方 `ModConfig` / `ModConfigWindow` 与 18 项全局独立开关 | [功能开关](features/feature-settings.md) |
+| 模组管理齿轮设置 | 官方 `ModConfig` / `ModConfigWindow` 与 22 项全局独立开关 | [功能开关](features/feature-settings.md) |
 | 访客队列 | `PlayerStore.HandleFutureClientQueue` Prefix／Postfix | [访客调度](features/visitor-scheduling.md) |
 | 电话冷却按钮 | `PhoneUIManager.OpenUI` Postfix | [电话冷却清除](features/phone-cooldown.md) |
 | 电话文案 | `LocHelper.GetLocalizedDialoguePhone` Postfix | [电话本地化](features/phone-localization.md) |
@@ -132,13 +132,13 @@ python Modding/NextOpeningVisitors/run_scan.py
 
 游戏内 F8 可查看 Mod／调试日志，程序集或初始化错误还应检查 `Player.log`。本地与 Workshop 不应同时加载两份副本。
 
-访客与冷却使用原版字段；自动服务另使用自定义 `NetworkUpgrade` 和 `PlayerStore.ModData()`，具体键见功能手册。荧光莓鉴定标志按物品 `uniqueId` 保存品质记录，仍通过 `PlayerStore.ModData()` 随各存档保存。普通背包尺寸等级使用物品标签 `NOI_BACKPACK_UPGRADE_LEVEL_INT`，额外页数与页名复用原版 `STORAGE_EXPANSION_TABS_INT` / `STORAGE_TAB_NAMES_STRING`，均随各物品实例和当前存档保存；关闭开关只禁止新升级，不阻止恢复。每支 1ml 滴管的计量使用物品标签 `NEXTOPENING_DROPPER_AMOUNT_UL`，随物品 `itemState` 保存，缺省 `1000 µl`；关闭开关只恢复原版转移，不删除标签。18 项功能开关改为官方全局 `ModConfig`（`ModConfigs/nextopeningvisitors.json`），对所有存档生效；旧的每档 `feature_settings.v1` 键会被忽略且不再写入。其余高亮、预测、鉴定详情和改造人检测不新增存档数据。卸载 Mod 不会自动恢复已经写入存档的预约、冷却、现金、罪案、鉴定记录、背包升级或功能设置字段，升级和回滚前应备份存档。
+访客与冷却使用原版字段；自动服务另使用自定义 `NetworkUpgrade` 和 `PlayerStore.ModData()`，具体键见功能手册。荧光莓鉴定标志按物品 `uniqueId` 保存品质记录，仍通过 `PlayerStore.ModData()` 随各存档保存。普通背包尺寸等级使用物品标签 `NOI_BACKPACK_UPGRADE_LEVEL_INT`，额外页数与页名复用原版 `STORAGE_EXPANSION_TABS_INT` / `STORAGE_TAB_NAMES_STRING`，均随各物品实例和当前存档保存；关闭开关只禁止新升级，不阻止恢复。每支 1ml 滴管的计量使用物品标签 `NEXTOPENING_DROPPER_AMOUNT_UL`，随物品 `itemState` 保存，缺省 `1000 µl`；关闭开关只恢复原版转移，不删除标签。22 项功能开关使用官方全局 `ModConfig`（`ModConfigs/nextopeningvisitors.json`），对所有存档生效；旧的每档 `feature_settings.v1` 键会被忽略且不再写入。其余高亮、预测、鉴定详情和改造人检测不新增存档数据。卸载 Mod 不会自动恢复已经写入存档的预约、冷却、现金、罪案、鉴定记录、背包升级或功能设置字段，升级和回滚前应备份存档。
 
 其他修改相同交易、日结、电话、调查、物品或客户规则的 Mod 可能改变补丁顺序或使预测与真实结果不一致。测试高亮和鉴定功能前，应停用 `ClientDemandHighlight` 与 `AppraisalAssistant` 并重启，避免重复注入；不要修改第三方 Mod 文件。
 
 ## 7. 发布与版本一致性
 
-日常修改、修复和本地测试构建不提升版本号，当前保持用户指定的 1.8.0。只有用户明确要求打正式包时，才同步提升清单、程序集、初始化日志和文档，并生成发布目录与 ZIP；实机验收前不得提前生成发布包。
+日常修改、修复和本地测试构建不提升版本号，当前保持用户指定的 1.8.2。只有用户明确要求打正式包时，才同步提升清单、程序集、初始化日志和文档，并生成发布目录与 ZIP；实机验收前不得提前生成发布包。
 
 发布目录只应包含：
 

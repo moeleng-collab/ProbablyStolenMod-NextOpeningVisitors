@@ -27,6 +27,10 @@ namespace NextOpeningVisitors
     {
         internal static string Key(ModFeature feature)
         {
+            if (feature == ModFeature.SelectiveContaminantAdsorbent)
+                return "selectiveContaminantAdsorbent";
+            if (feature == ModFeature.PitcherFilterSwap)
+                return "pitcherFilterSwap";
             return "feature." + feature;
         }
 

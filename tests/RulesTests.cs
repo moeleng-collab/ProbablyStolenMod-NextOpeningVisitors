@@ -33,6 +33,10 @@ internal static class RulesTests
         TestGlobalFeatureSettings();
         BackpackUpgradeRulesTests.Run(Assert);
         DropperMeasurementRulesTests.Run(Assert);
+        PrinterChipConfigRulesTests.Run(Assert);
+        SelectiveAdsorbentRulesTests.Run(Assert);
+        PitcherFilterSwapRulesTests.Run(Assert);
+        LargeChemJarRulesTests.Run(Assert);
         OneClickStockingRulesTests.Run(Assert);
         LockForSaleRulesTests.Run(Assert);
         TestAssistantLocalization();
@@ -787,7 +791,7 @@ internal static class RulesTests
 
     private static void TestFeatureSettingsState()
     {
-        Assert(FeatureCatalog.All.Length == 18, "Every optional mod feature has an independent setting");
+        Assert(FeatureCatalog.All.Length == 22, "Every optional mod feature has an independent setting");
         Assert((int)ModFeature.AmmoManufacturing == 15 && AmmoManufacturingRules.FeatureId == 15,
             "Ammo manufacturing uses the unused feature id 15");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AmmoManufacturing) >= 0,
@@ -797,7 +801,19 @@ internal static class RulesTests
             "Ordinary backpack upgrades use feature id 18 and have an independent toggle");
         Assert((int)ModFeature.DropperMeasurement == 19 &&
             Array.IndexOf(FeatureCatalog.All, ModFeature.DropperMeasurement) >= 0,
-            "The 1 ml dropper measurement feature uses id 19 and has an independent toggle");
+            "1 ml dropper precision measurement uses feature id 19 and has an independent toggle");
+        Assert((int)ModFeature.PrinterChipConfig == 20 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.PrinterChipConfig) >= 0,
+            "3D printer chip config uses feature id 20 and has an independent toggle");
+        Assert((int)ModFeature.SelectiveContaminantAdsorbent == 21 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.SelectiveContaminantAdsorbent) >= 0,
+            "Selective contaminant adsorbent uses feature id 21 and has an independent toggle");
+        Assert((int)ModFeature.PitcherFilterSwap == 22 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.PitcherFilterSwap) >= 0,
+            "Pitcher filter swap uses feature id 22 and has an independent toggle");
+        Assert((int)ModFeature.LargeChemJars == 23 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.LargeChemJars) >= 0,
+            "Large jars of dream dust and caffeine tablets use feature id 23 and have an independent toggle");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AppointmentDeduplication) < 0,
             "Appointment deduplication is always enabled instead of optional");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.PhoneDialogueText) < 0,
@@ -831,7 +847,11 @@ internal static class RulesTests
             ModFeature.OneClickStocking,
             ModFeature.TradeProfitRow,
             ModFeature.BackpackUpgrade,
-            ModFeature.DropperMeasurement
+            ModFeature.DropperMeasurement,
+            ModFeature.PrinterChipConfig,
+            ModFeature.SelectiveContaminantAdsorbent,
+            ModFeature.PitcherFilterSwap,
+            ModFeature.LargeChemJars
         };
         foreach (string locale in locales)
         {
@@ -871,10 +891,32 @@ internal static class RulesTests
             "Chinese backpack upgrade label is exact");
         Assert(FeatureCatalog.Label(ModFeature.BackpackUpgrade, "en") == "Ordinary backpack size and page upgrades",
             "English backpack upgrade label is exact");
+        Assert(FeatureCatalog.Label(ModFeature.PrinterChipConfig, "zh") == "3D打印机芯片配置",
+            "The 3D printer chip config label is shown in Chinese");
+        Assert(FeatureCatalog.Label(ModFeature.PrinterChipConfig, "en") == "3D Printer Chip Config",
+            "The 3D printer chip config label is shown in English");
         Assert(FeatureCatalog.Label(ModFeature.DropperMeasurement, "zh") == "1ml 滴管精准计量",
             "Chinese dropper measurement label is exact");
         Assert(FeatureCatalog.Label(ModFeature.DropperMeasurement, "en") == "1 ml dropper precision measurement",
             "English dropper measurement label is exact");
+        Assert(FeatureCatalog.Label(ModFeature.SelectiveContaminantAdsorbent, "zh") == "污染物精准吸附",
+            "Chinese selective adsorbent label is locked");
+        Assert(FeatureCatalog.Label(ModFeature.SelectiveContaminantAdsorbent, "en") == "Selective Contaminant Adsorbent",
+            "English selective adsorbent label is locked");
+        Assert(FeatureCatalog.Label(ModFeature.PitcherFilterSwap, "zh") == "水壶滤芯直接替换",
+            "Chinese pitcher filter swap label is locked");
+        Assert(FeatureCatalog.Label(ModFeature.PitcherFilterSwap, "en") == "Pitcher Filter Swap",
+            "English pitcher filter swap label is locked");
+        Assert(GlobalFeatureSettings.Key(ModFeature.SelectiveContaminantAdsorbent) == "selectiveContaminantAdsorbent",
+            "Selective adsorbent uses the locked config key");
+        Assert(GlobalFeatureSettings.Key(ModFeature.PitcherFilterSwap) == "pitcherFilterSwap",
+            "Pitcher filter swap uses the locked config key");
+        Assert(FeatureCatalog.Label(ModFeature.LargeChemJars, "zh") == "大罐梦尘与咖啡因含片",
+            "Chinese large-jar label is locked");
+        Assert(FeatureCatalog.Label(ModFeature.LargeChemJars, "en") == "Large Jars of Dream Dust and Caffeine Tablets",
+            "English large-jar label is locked");
+        Assert(GlobalFeatureSettings.Key(ModFeature.LargeChemJars) == "feature.LargeChemJars",
+            "Large chem jars use the default feature.LargeChemJars config key");
         Assert(FeatureSettingsLocalization.Get("ui.groupTrade", "zh") == "交易与柜台",
             "Chinese trade-and-counter group label is 交易与柜台");
         Assert(FeatureSettingsLocalization.Get("ui.stockingBudgetAllowance", "zh") == "一键上货总价值上限",
@@ -910,10 +952,14 @@ internal static class RulesTests
             restored.IsEnabled(ModFeature.TradeProfitRow) &&
             restored.IsEnabled(ModFeature.BackpackUpgrade) &&
             restored.IsEnabled(ModFeature.DropperMeasurement) &&
+            restored.IsEnabled(ModFeature.PrinterChipConfig) &&
+            restored.IsEnabled(ModFeature.SelectiveContaminantAdsorbent) &&
+            restored.IsEnabled(ModFeature.PitcherFilterSwap) &&
+            restored.IsEnabled(ModFeature.LargeChemJars) &&
             !restored.IsEnabled(ModFeature.VisitorPriority),
-            "Old saves that omit feature ids 15-19 leave those features enabled");
+            "Old saves that omit later feature ids leave those features enabled");
         Assert(!FeatureSettingsState.TryDeserialize("2|0", out _), "Unsupported settings schema is rejected");
-        Assert(!FeatureSettingsState.TryDeserialize("1|20", out _), "Unknown feature ID is rejected");
+        Assert(!FeatureSettingsState.TryDeserialize("1|99", out _), "Unknown feature ID is rejected");
         Assert(!FeatureSettingsState.TryDeserialize("1|0,0", out _), "Duplicate feature IDs are rejected");
         Assert(!FeatureSettingsState.TryDeserialize("all-off", out _), "Malformed feature settings are rejected");
         state.SetAll(false);
@@ -921,8 +967,8 @@ internal static class RulesTests
         foreach (ModFeature feature in FeatureCatalog.All) allDisabled &= !state.IsEnabled(feature);
         Assert(allDisabled && !state.IsEnabled(ModFeature.AmmoManufacturing),
             "Disable-all updates every feature, including ammo manufacturing");
-        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",
-            "Disable-all serializes every toggleable feature id, including 16 through 19");
+        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23",
+            "Disable-all serializes every toggleable feature id, including 16 through 23");
         Assert(FeatureSettingsState.TryDeserialize(state.Serialize(), out restored), "Disable-all serializes");
         bool restoredDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) restoredDisabled &= !restored.IsEnabled(feature);

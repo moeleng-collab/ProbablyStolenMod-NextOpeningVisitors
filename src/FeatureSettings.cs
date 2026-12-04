@@ -39,7 +39,11 @@ namespace NextOpeningVisitors
             {
                 ModFeature.AmmoManufacturing,
                 ModFeature.BackpackUpgrade,
-                ModFeature.DropperMeasurement
+                ModFeature.DropperMeasurement,
+                ModFeature.PrinterChipConfig,
+                ModFeature.SelectiveContaminantAdsorbent,
+                ModFeature.PitcherFilterSwap,
+                ModFeature.LargeChemJars
             }),
             ("ui.groupTrade", new[]
             {
@@ -247,6 +251,22 @@ namespace NextOpeningVisitors
                     break;
                 case ModFeature.DropperMeasurement:
                     DropperMeasurementUI.SetEnabled(IsEnabled(feature));
+                    break;
+                case ModFeature.PrinterChipConfig:
+                    PrinterChipConfigAdapter.SetEnabled(IsEnabled(feature));
+                    break;
+                case ModFeature.SelectiveContaminantAdsorbent:
+                    if (IsEnabled(feature))
+                        SelectiveAdsorbentRegistration.Register();
+                    else
+                        SelectiveAdsorbentRegistration.Unregister();
+                    break;
+                case ModFeature.LargeChemJars:
+                    if (IsEnabled(feature))
+                        LargeChemJarRegistration.Register();
+                    else
+                        LargeChemJarRegistration.Unregister();
+                    LargeChemJarAdapter.SetEnabled(IsEnabled(feature));
                     break;
                 case ModFeature.OneClickStocking:
                 case ModFeature.TradeProfitRow:

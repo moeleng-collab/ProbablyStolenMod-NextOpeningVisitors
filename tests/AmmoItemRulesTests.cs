@@ -98,6 +98,37 @@ internal static class AmmoItemRulesTests
         assert(AmmoItemLocalization.AmmoCaseName("en") == "Ammo Case", "English ammo case name is exact");
         assert(AmmoItemLocalization.AmmoCaseName("nl") == AmmoItemLocalization.AmmoCaseName("en"), "Unsupported locales fall back to English for ammo_case");
 
+        var printerTitlesZh = new HashSet<string>();
+        var printerTitlesEn = new HashSet<string>();
+        foreach (ChipSpec chip in AmmoItemIds.Chips)
+        {
+            assert(AmmoItemIds.UsesQualifiedAmmoCaseTitle(chip.Id, AmmoItemIds.AmmoCase) &&
+                AmmoItemIds.PrinterRecipeAmmoId(chip.Id) == chip.TargetAmmoId,
+                "Every manufacturing chip qualifies for a caliber-specific ammo-case recipe title");
+            string ammoZh = AmmoItemLocalization.AmmoName(chip.TargetAmmoId, "zh");
+            string ammoEn = AmmoItemLocalization.AmmoName(chip.TargetAmmoId, "en");
+            assert(ammoZh != chip.TargetAmmoId && ammoEn != chip.TargetAmmoId,
+                "Recipe ammo ids have display names: " + chip.Id);
+            string zh = AmmoItemLocalization.PrinterRecipeTitle(
+                chip.Id, AmmoItemIds.AmmoCase, AmmoItemLocalization.AmmoCaseName("zh"), ammoZh, "ignored", "zh");
+            string en = AmmoItemLocalization.PrinterRecipeTitle(
+                chip.Id, AmmoItemIds.AmmoCase, AmmoItemLocalization.AmmoCaseName("en"), ammoEn, "ignored", "en");
+            assert(zh != AmmoItemLocalization.AmmoCaseName("zh") && zh.Contains("弹药盒") && zh.Contains(ammoZh),
+                "Chinese printer title names the cartridge for " + chip.Id);
+            assert(en != AmmoItemLocalization.AmmoCaseName("en") && en.Contains("Ammo Case") && en.Contains(ammoEn),
+                "English printer title names the cartridge for " + chip.Id);
+            assert(printerTitlesZh.Add(zh) && printerTitlesEn.Add(en),
+                "Printer recipe titles are unique for " + chip.Id);
+        }
+        assert(printerTitlesZh.Count == AmmoItemIds.Chips.Length &&
+            printerTitlesEn.Count == AmmoItemIds.Chips.Length,
+            "All twelve manufacturing chips have distinct printer recipe titles");
+        assert(AmmoItemLocalization.PrinterRecipeTitle(
+                "printer_chip_22_mag", "22_mag", "10发弹匣", null, "chip", "zh") == "10发弹匣",
+            "Vanilla chips keep the official target-item display name");
+        assert(AmmoItemIds.ChipOutputItemId == AmmoItemIds.AmmoCase,
+            "Print output is still the generic ammo_case item");
+
         assert(AmmoCaseRules.TagsNeverApplied.Length == 5, "Ammo case never applies container or official ammo-box tags");
         assert(Array.IndexOf(AmmoCaseRules.TagsNeverApplied, AmmoCaseRules.ContainerTag) >= 0, "CONTAINER_TAG is never applied");
         assert(Array.IndexOf(AmmoCaseRules.TagsNeverApplied, AmmoCaseRules.BackpackTag) >= 0, "BACKPACK_TAG is never applied");

@@ -1,5 +1,35 @@
 # 当前验证记录
 
+## 2026-12-04 1.8.2 正式包（用户自行上传）
+
+版本判定：既有创意工坊项目 `3829299781` 此前已发布至 1.8.1，本版升为 **1.8.2**。范围见 [1.8.2 发布记录](v1.8.2.md) 与 [1.8.2 更新说明](../v1.8.2-update.md)。正式包已拆除临时打印机退还诊断日志。未上传 Workshop，未新建项目，清单 ID 仍为 `nextopeningvisitors`。
+
+- 规则回归：`PASS: 5189 assertions`。官方扫描：Error `<none>`，Refused `False`，MethodsScanned `1253`，Capabilities `<none>`，HardFlags `0`，Findings `0`。
+- 构建、发布与已安装 DLL：513,536 字节，SHA-256 `0a622eee191163628229240e3aa2bc19307317e6da75ee2aff337a534fe56642`。
+- ZIP：`release/NextOpeningVisitors-1.8.2.zip`，204,172 字节，SHA-256 `76cb01f549f30ca976dad4515ef732aaacfe3cec3aa59ac3c72b5c07c6209def`，27 个文件。
+- 游戏未在运行，已覆盖安装本地 `Mods/NextOpeningVisitors/`。未启动游戏。完整游戏内验收待用户进行。
+
+## 2026-12-04 3D打印机芯片配置界面修正（已安装，待再验收）
+
+用户 playtest 反馈：打印机窗口「配置」下列仍露出芯片槽和「尚未选择芯片」，配置窗是深色自定义列表且每行同时有「选择」和「收回」。用户已退出游戏并允许安装。未升版本、未打包、未上传、未提交 Git，未改模组制造机。
+
+- 打印机窗口：`chip` 列改用官方成型机「控制」列名（`mech_chem_finisher_label_control`），只保留官方 `MachineryButton`「配置」（`mech_chem_finisher_btn_configure`）。原版芯片槽仍留在布局树中但 `Hide()`，不再显示槽框、背景图标或状态文字；功能关闭时 `Show()` 并恢复原槽。隐藏槽仍参与窗口投放与打印周期中的隐形代理芯片。
+- 配置窗：去掉「收回」按钮。注销不再是该窗中的玩家操作；关掉齿轮「3D打印机芯片配置」时仍把已登记芯片退还到背包，再试柜台后仓。尝试复用成型机 UGUI 预制件时，官方扫描因未列入清单的引擎模块和计算类型反射拒绝，改为官方 `PixelWindow(WindowStyle.Machinery)` + `MachineryText` / `MachineryButton` / `MachineryStack`（与机器窗口同一套样式），失败时回退到无「收回」的 CustomUI 列表。
+- 规则回归：`PASS: 4956 assertions`。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `1022`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- `build\NextOpeningVisitors.dll` 与已安装 `Mods\NextOpeningVisitors\NextOpeningVisitors.dll`：462,336 字节，SHA-256 `80bd80706a9331df2fe38dac02d51440b6852af57052369eb87f880e64b14221`。`manifest.xml` ID 仍为 `nextopeningvisitors`，版本仍为 1.8.1。未启动游戏。
+
+
+## 2026-12-04 3D打印机芯片配置（已实现，未验收）
+
+用户确认「按建议默认实现」后，已按 `docs/features/3d-printer-chip-config.md` 与 `docs/technical/3d-printer-chip-config.md` 实现该新功能。未升版本、未打包、未上传、未提交 Git，未改模组制造机。游戏仍在运行，**未覆盖 Mods**。
+
+- 齿轮开关：「3D打印机芯片配置」／`feature.PrinterChipConfig`（`ModFeature.PrinterChipConfig = 20`），「物品与制造」分组，默认开启；关闭后恢复原版芯片槽，开关本身始终可见。
+- 规则回归：`PASS: 4956 assertions`（此前 4773）。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `1015`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建 DLL：`Modding/NextOpeningVisitors/build/NextOpeningVisitors.dll`，460,800 字节，SHA-256 `8ba2924409abd3dbe6f7405aa86e0d6b3afddbd462a45db4c382bc268400e24f`。未安装到 `Mods`。
+- 游戏内配置列表、投放、存档切换与打印流程**尚未验收**。
+
 ## 2026-12-04 1.8.1 正式包（用户自行上传）
 
 用户于约 13:05 CST Asia/Shanghai 要求打正式包并给出更新说明 BBCode，由用户自行上传。未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建 Workshop 项目，未提交或推送 Git，未改模组制造机。

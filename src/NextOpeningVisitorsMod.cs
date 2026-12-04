@@ -18,26 +18,33 @@ namespace NextOpeningVisitors
             FeatureSettings.SetModActive(true);
             FeatureSettings.RegisterConfig();
             AmmoItemRegistration.EnsureDirectoryHook();
+            SelectiveAdsorbentRegistration.EnsureDirectoryHook();
+            LargeChemJarRegistration.EnsureDirectoryHook();
             BackpackUpgradeUI.Register();
             DropperMeasurementUI.Register();
+            PrinterChipConfigAdapter.Register();
             FeatureSettings.ApplyAll();
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.1");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.2");
         }
 
         public void OnDisable()
         {
             NightOwlController.Unregister();
             AmmoItemRegistration.Release();
+            SelectiveAdsorbentRegistration.Release();
+            LargeChemJarRegistration.Release();
             BackpackUpgradeUI.Unregister();
             DropperMeasurementUI.Unregister();
+            PrinterChipConfigAdapter.Unregister();
             FeatureSettings.SetModActive(false);
             FeatureSettings.ApplyAll();
             TradeTabletUI.Cleanup();
             LockForSaleMenu.Cleanup();
             DropperMeasurementUI.Cleanup();
+            PrinterChipConfigUI.Close();
             ModHook.OnGameLoadedLate -= HandleGameLoaded;
             ModHook.OnNewGameStarted -= HandleNewGame;
             ModHook.OnWakingUpLate -= AutoEvidenceCallController.OnWakingUp;
@@ -47,19 +54,27 @@ namespace NextOpeningVisitors
         private static void HandleGameLoaded()
         {
             FeatureSettings.IgnoreLegacySaveData();
+            PrinterChipConfigAdapter.ResetSessionCaches();
+            LargeChemJarAdapter.ResetSessionCaches();
             FeatureSettings.ApplyAll();
             LockForSaleStore.Reload();
             AutoEvidenceCallController.OnGameLoaded();
             BerryQualityUI.OnGameLoaded();
+            PrinterChipConfigAdapter.OnStoreLoaded();
+            LargeChemJarAdapter.OnStoreLoaded();
         }
 
         private static void HandleNewGame(string scenarioId)
         {
             FeatureSettings.IgnoreLegacySaveData();
+            PrinterChipConfigAdapter.ResetSessionCaches();
+            LargeChemJarAdapter.ResetSessionCaches();
             FeatureSettings.ApplyAll();
             LockForSaleStore.Reload();
             AutoEvidenceCallController.OnNewGame();
             BerryQualityUI.OnGameLoaded();
+            PrinterChipConfigAdapter.OnStoreLoaded();
+            LargeChemJarAdapter.OnStoreLoaded();
         }
     }
 
