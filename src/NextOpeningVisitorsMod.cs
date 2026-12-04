@@ -24,7 +24,7 @@ namespace NextOpeningVisitors
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.0");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.1");
         }
 
         public void OnDisable()

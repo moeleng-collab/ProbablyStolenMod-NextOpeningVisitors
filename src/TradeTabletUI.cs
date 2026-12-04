@@ -27,6 +27,7 @@ namespace NextOpeningVisitors
         private static Vector2? _separatorPosition;
         private static Vector2? _separatorSize;
         private static bool _profitRowAdded;
+        private static TabletButton? _stockButton;
 
         internal static void BeginRebuild()
         {
@@ -78,11 +79,7 @@ namespace NextOpeningVisitors
                 // 256x42, left x=19, right x=287, 12px gap, pair centered on buttonHost.
                 // Leave the official Sell button at x=153 when this button is hidden.
                 MovePrimaryButton(ui, OfficialRightButtonX);
-                bool interactable = !locked &&
-                    !storeClient.isBusinessComplete &&
-                    !NegociationUIManager.IsTradeLocked() &&
-                    OneClickStockingAdapter.CanStockMore();
-                TabletButton button = TabletUI.BigButton(
+                _stockButton = TabletUI.BigButton(
                     frame,
                     frame.buttonHost,
                     OfficialLeftButtonX,
@@ -90,8 +87,50 @@ namespace NextOpeningVisitors
                     TradeTabletLocalization.StockButton(locale),
                     OnStockClick,
                     TabletStyle.BUTTON_W);
-                button.SetInteractable(interactable);
+                ApplyStockButtonInteractable(storeClient, locked);
             }
+            else
+            {
+                _stockButton = null;
+            }
+        }
+
+        internal static void AfterRefreshNow(NegociationUIManager ui)
+        {
+            // Official RefreshNow only Rebuilds when BuildSignature changes.
+            // That signature omits unitCount, and GetNegociatedValue() does
+            // not multiply stack size, so taking items back off the counter
+            // can leave the last disabled stock button in place. Recompute
+            // the shared interactable on every official sale-UI refresh.
+            if (ui == null || _stockButton == null) return;
+            if (!TryGetBuyingStoreClient(ui, out StoreClient? storeClient) || storeClient == null)
+                return;
+            if (!OneClickStockingRules.MayShowStockButton(
+                    (int)storeClient.clientIntent,
+                    GetMode(ui) == BuyingMode,
+                    FeatureSettings.IsEnabled(ModFeature.OneClickStocking)))
+                return;
+            ApplyStockButtonInteractable(storeClient, NegociationUIManager.IsTradeLocked());
+        }
+
+        private static void ApplyStockButtonInteractable(StoreClient storeClient, bool locked)
+        {
+            if (_stockButton == null || storeClient == null) return;
+            bool interactable = OneClickStockingRules.StockButtonInteractable(
+                locked,
+                NegociationUIManager.IsTradeLocked(),
+                storeClient.isBusinessComplete,
+                OneClickStockingAdapter.CanStockMore());
+            _stockButton.SetInteractable(interactable);
+        }
+
+        private static bool TryGetBuyingStoreClient(NegociationUIManager ui, out StoreClient? storeClient)
+        {
+            storeClient = null;
+            if (ui == null) return false;
+            if (!OneClickStockingAdapter.TryGetBuyingClient(out storeClient, out _) || storeClient == null)
+                return false;
+            return GetMode(ui) == BuyingMode;
         }
 
         internal static void AfterRebuild(NegociationUIManager ui)
@@ -117,6 +156,7 @@ namespace NextOpeningVisitors
         internal static void Cleanup()
         {
             _profitRowAdded = false;
+            _stockButton = null;
             RestoreOfficialChromeIfNeeded();
         }
 
@@ -246,6 +286,24 @@ namespace NextOpeningVisitors
             {
                 NextOpeningVisitorsMod.Log?.Warning(
                     "Trade tablet footer layout adjustment was skipped. " + exception);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(NegociationUIManager), "RefreshNow")]
+    internal static class NegociationRefreshNowPatch
+    {
+        private static void Postfix(NegociationUIManager __instance)
+        {
+            try
+            {
+                TradeTabletUI.AfterRefreshNow(__instance);
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Trade tablet stock button refresh was skipped to keep the official panel working. " +
+                    exception);
             }
         }
     }

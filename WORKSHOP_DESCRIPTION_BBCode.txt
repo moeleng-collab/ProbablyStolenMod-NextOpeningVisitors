@@ -1,6 +1,13 @@
 [h1]Probably Managed / 经营有方[/h1]
 
-[b]Version 1.8.0[/b]  |  [b]Probably Stolen 0.46D[/b]
+[b]Version 1.8.1[/b]  |  [b]Probably Stolen 0.46D[/b]
+
+[h3]1.8.1 更新[/h3]
+
+[list]
+[*] 背包升级提示新增「使用金属锭进行背包扩容」。在齿轮中关闭该功能后，升级说明和升级入口都会消失，原版背包行为保留，开关本身仍在。
+[*] 一键上货会按需自动拆分堆叠；从柜台收回物品后按钮不再一直灰色；带食品标签的材料仍可上货；交易加成等抬高官方单价后，会按官方总计退回超出上限的件数。
+[/list]
 
 [h3]1.8.0 更新[/h3]
 
@@ -94,18 +101,25 @@
 
 [h2]English Description[/h2]
 
-[b]Version 1.8.0[/b]  |  [b]Probably Stolen 0.46D[/b]
+[b]Version 1.8.1[/b]  |  [b]Probably Stolen 0.46D[/b]
+
+[h3]1.8.1 Update[/h3]
+
+[list]
+[*] Backpack upgrade tooltips now include "Use Metal Ingots to expand backpack size". Turning the feature off hides upgrade info and actions; vanilla backpack behavior remains, and the gear toggle stays visible.
+[*] One-click stocking splits stacks as needed, no longer stays gray after you take items back, still stocks food-tagged materials, and returns extra units if on-counter markups push the official total over the cap.
+[/list]
 
 [h3]1.8.0 Update[/h3]
 
 [list]
-[*] Nine ordinary backpacks support three distinct size upgrades with Metal Ingots and up to five pages with Storage Bay Expansion Kits; all pages share size, and level, pages, and tab names persist per backpack.
-[*] Added precise measurement for the 1 ml dropper: double-click or right-click Use to set 1–1000 µl with an integer slider or numeric input. Settings persist per dropper, and tooltips show exact µl below 1 ml.
-[*] One-click stocking now prefers an exact match to the remaining budget or selected cap, then falls back to largest-footprint-first. Tools inside toolboxes are excluded.
-[*] Exact-search candidate and state limits are editable through numeric input fields in the gear panel, defaulting to 96 / 5000. Set either to 0 to disable exact search.
-[*] Fixed stacked ammo bypassing the budget check when merged into an existing counter stack. Excess or partial placements now roll back only the newly added items and units, preserving existing stacks.
-[*] Updated the Night Owl perk icon to a 36×36 green pixel owl.
-[*] The gear panel now has 18 independent feature toggles, including ordinary backpack upgrades and 1 ml dropper measurement.
+[*] Nine ordinary backpacks support three size upgrades with Metal Ingots and up to five pages with Storage Bay Expansion Kits; all pages share size, and level, pages, and tab names persist per backpack.
+[*] The 1 ml dropper can be set to 1–1000 µl (slider or numeric input). The dose persists per dropper; tooltips show exact µl below 1 ml.
+[*] One-click stocking prefers an exact match to the remaining budget or cap, then largest-footprint-first. Tools inside toolboxes are excluded.
+[*] Exact-search limits in the gear panel default to 96 / 5000; set either to 0 to disable exact search.
+[*] Fixed stacked ammo bypassing the budget check when merged into an existing counter stack; only newly added units are rolled back.
+[*] Night Owl icon updated to a 36×36 green pixel owl.
+[*] The gear panel has 18 independent feature toggles, including backpack upgrades and 1 ml dropper measurement.
 [/list]
 
 [b]An all-in-one mod for visitor scheduling, risk forecasts, item assistance, and nightly outings.[/b]

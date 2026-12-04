@@ -24,7 +24,7 @@
 | `src/inventory/BackpackUpgradeLocalization.cs` | 11 种语言及英文回退 |
 | `tests/BackpackUpgradeRulesTests.cs` | 全尺寸表、页数、容量顺序、排除、重复恢复和一键上货兼容测试 |
 
-`FeatureSettings` 增加 `ModFeature.BackpackUpgrade` 和齿轮开关。开关只控制两种新升级，不控制读档恢复。
+`FeatureSettings` 增加 `ModFeature.BackpackUpgrade` 和齿轮开关。开关控制两种新升级，以及背包提示上的尺寸／页数说明文字和升级控件；不控制读档恢复。齿轮开关本身始终可见，便于重新打开。
 
 ## 3. 规则数据
 
@@ -86,22 +86,23 @@ backpack_large_military:  7x11, 7x12, 8x12, 10x12
 3. 遍历当前所有页，逐页执行 `SetShape(nextWidth, nextHeight)`，再刷新背包内容窗口。
 4. 形状成功后写入新等级并增加材料价值。
 5. 调用原版 `StartingPerkContent.ConsumeUpgradeMaterial` 和升级音效。
-6. 返回 `false` 阻止原版继续处理该目标；非支持目标完全不拦截。
+6. 返回 `false` 阻止原版继续处理该目标；功能关闭或非支持目标完全不拦截，交回原版处理。
 
 任何校验或形状应用失败都在材料消耗前退出。
 
 ### 扩建套件：页数
 
-- 对私有 `StorageExpansionHelper.GetKitTabs` 做窄后缀：仅当目标属于 9 个普通背包且原返回值为 0 时返回 1，使原生每次增加 1 页。
+- 对私有 `StorageExpansionHelper.GetKitTabs` 做窄后缀：仅当功能开启、目标属于 9 个普通背包且原返回值为 0 时返回 1，使原生每次增加 1 页；功能关闭时不改写原返回值。
 - 对 `StorageExpansionHelper.CanExpand` 做后缀：功能关闭时，9 个目标强制返回 `false`；功能开启时保留原生拥有关系、结构和最多 5 页校验。
 - `Expand` 继续使用原版实现，完成页数标签、加页、价值、套件销毁和音效，不重写消耗逻辑。
 - 原版 4 种储物区的返回值和加页数量不变；其他物品不新增目标。
 
 ### 提示
 
-- 页数继续利用原生提示，显示当前页数／5。
-- 新提示显示尺寸等级、当前单页尺寸、下一档尺寸和本次新增格数。
-- 尺寸或页数分别满级时显示对应满级状态。
+- 功能开启时，`BackpackUpgradeUI` 通过 `OnCreateTooltipLate` 追加只读说明，顺序为：当前尺寸等级与单页尺寸、金属锭扩容说明「使用金属锭进行背包扩容」（英文 `Use Metal Ingots to expand backpack size`）、下一档尺寸和本次新增格数（或尺寸满级）、当前页数／5，以及扩建套件再加 1 页（或页数满级）。金属锭说明紧挨尺寸档位行，不替换任何现有行；扩建套件仍用自己的页数说明。
+- 这些说明与升级控件受同一条纯规则 `ShouldShowUpgradeInfo` 约束：仅当 `ModFeature.BackpackUpgrade` 开启且物品属于 9 种普通背包时显示。
+- 功能开启时拦截原版 `StorageExpansionHelper.CreateTooltip`，避免与上述说明重复。功能关闭时不追加这些说明，也不拦截原版提示，背包窗口恢复原版行为。
+- 齿轮面板上的功能开关标签始终保留，关闭功能不会隐藏该开关。
 - 提示为只读，不写标签、不改结构、不消耗材料。
 
 ## 6. 对现有功能的必要兼容修改
@@ -125,7 +126,7 @@ backpack_large_military:  7x11, 7x12, 8x12, 10x12
 
 - 非目标 ID、第三方背包、非拥有目标、尺寸或页数满级、缺失主格或结构被其他 Mod 改造：不消耗对应材料。
 - 恢复阶段遇到非法等级或页数时钳制；遇到未知窗口时保留工厂原生结构并记录警告。
-- 禁用功能只停止新升级，不删除标签、不缩小背包、不删除页、不移动物品。
+- 禁用功能只停止新升级，并隐藏升级说明文字与升级控件；不删除标签、不缩小背包、不删除页、不移动物品。齿轮开关保持可见。
 - 完全卸载 Mod 前需要备份；本方案不包含降级、拆页和越界物品迁移工具。
 
 ## 8. 测试分层

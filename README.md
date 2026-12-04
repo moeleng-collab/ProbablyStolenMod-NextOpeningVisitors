@@ -41,6 +41,7 @@
 | [夜猫子功能手册](docs/features/night-owl.md) | 2 点特性、每地点每晚一次、存档与第三方地点兼容边界 |
 | [当前验证记录](docs/validation/current.md) | 当前自动化结果、全局未测项与发布检查 |
 | [公共工程说明](docs/shared-engineering.md) | 三层架构、主线程、生命周期、构建与发布约束 |
+| [1.8.1 发布记录](docs/validation/v1.8.1.md) | 背包升级提示与开关、一键上货拆分及预算修复 |
 | [1.8.0 更新说明](docs/v1.8.0-update.md) | 9 种普通背包三级尺寸与最多 5 页升级 |
 | [1.7.6 更新说明](docs/v1.7.6-update.md) | 扩建储物箱内日用品一键上货修复 |
 | [1.7.5 更新说明](docs/v1.7.5-update.md) | 右键锁定出售独立窗口与占格外轮廓高亮修复 |
@@ -49,7 +50,7 @@
 | [1.7.2 更新说明](docs/v1.7.2-update.md) | 弹药、火药、打印芯片、弹药盒与配件高亮改进 |
 | [1.6.0 更新说明](docs/v1.6.0-update.md) | 高亮、自动鉴定与改造人检测的历史版本快照 |
 
-面向玩家的中英双语文案位于 `WORKSHOP_DESCRIPTION.md` 和 `WORKSHOP_DESCRIPTION_BBCode.txt`。1.8.0 发布包已就绪，创意工坊上传由用户自行完成，本次未更新远程项目；既有 [Steam 创意工坊项目](https://steamcommunity.com/sharedfiles/filedetails/?id=3829299781) ID 仍为 `3829299781`。详见[1.8.0 发布记录](docs/validation/v1.8.0.md)。用户退出游戏后已完成本地 `Mods/` 安装并核对哈希，游戏内验收尚未执行。历史发布见[1.7.6 发布记录](docs/validation/v1.7.6.md)、[1.7.5 发布记录](docs/validation/v1.7.5.md)、[1.7.4 发布记录](docs/validation/v1.7.4.md)、[1.7.3 发布记录](docs/validation/v1.7.3.md)、[1.7.2 发布记录](docs/validation/v1.7.2.md)和[1.7.0 发布记录](docs/validation/v1.7.0.md)。
+面向玩家的中英双语文案位于 `WORKSHOP_DESCRIPTION.md` 和 `WORKSHOP_DESCRIPTION_BBCode.txt`。当前发布版本为 **1.8.1**（既有 [Steam 创意工坊项目](https://steamcommunity.com/sharedfiles/filedetails/?id=3829299781) 已发布 1.8.0，本次为补丁更新，由用户自行上传，不新建项目）。详见[1.8.1 发布记录](docs/validation/v1.8.1.md)和[1.8.0 发布记录](docs/validation/v1.8.0.md)。用户退出游戏后已完成本地 `Mods/` 安装并核对哈希，游戏内验收尚未执行。历史发布见[1.7.6 发布记录](docs/validation/v1.7.6.md)、[1.7.5 发布记录](docs/validation/v1.7.5.md)、[1.7.4 发布记录](docs/validation/v1.7.4.md)、[1.7.3 发布记录](docs/validation/v1.7.3.md)、[1.7.2 发布记录](docs/validation/v1.7.2.md)和[1.7.0 发布记录](docs/validation/v1.7.0.md)。
 
 ## 运行与兼容环境
 

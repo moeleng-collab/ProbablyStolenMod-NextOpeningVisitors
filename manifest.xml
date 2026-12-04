@@ -3,7 +3,7 @@
   <ID>nextopeningvisitors</ID>
   <Name>Probably Managed / 经营有方</Name>
   <Author>NextOpeningVisitors</Author>
-  <ModVersion>1.8.0</ModVersion>
+  <ModVersion>1.8.1</ModVersion>
   <Description>中文：下一次开店优先到访、预约去重与冷却清除；交易和调查预测、自动清除来电、物品高亮、放大镜鉴定、荧光莓品质标志及身份提醒。新增 2 点开局特性“夜猫子”。新增 .45 AFP 与 12 号口径弹药、火药、弹药打印芯片和弹药盒；打开改装面板与改造订单的配件高亮更精确。9 种普通背包可用金属锭进行三种独立尺寸升级，并可用储藏区扩建套件增加到最多 5 页，所有页共享尺寸且随存档恢复。1ml 滴管新增 1–1000 µl 整数滑条与数值输入，按每支滴管保存计量，5ml 滴管和其他容器不变。在模组管理齿轮打开 18 项全局独立功能开关（含弹药制造、普通背包升级、滴管精准计量、一键上货和交易利润栏）。收购交易可一键上货、查看利润，并可右键锁定出售；一键上货不会取走机器内物品。按 F8 不再打开本模组设置。&#10;English: Next-opening visits, appointment deduplication, cooldown clearing, forecasts, cleanup calls, highlights, appraisals, Glowberry quality markers and identity alerts. Night Owl perk. New .45 AFP and 12-gauge ammo, Gunpowder, ammo printer chips and Ammo Case; more precise attachment highlights for gun panels and gunsmith orders. Nine ordinary backpacks support three distinct size upgrades with Metal Ingots and up to five pages with Storage Bay Expansion Kits; all pages share size and persist with the save. The 1 ml dropper has a native 1–1000 µl integer slider and numeric input for precise drawing and dispensing, saved per dropper; the 5 ml dropper and other containers are unchanged. Open the Modding gear for 18 global independent feature toggles, including ammo manufacturing, backpack upgrades, dropper measurement, one-click stocking, and the profit row. On buying trades, stock the counter in one click, see profit, and right-click to lock types from stocking; stocking will not take items from machines. F8 no longer opens this mod's settings.</Description>
   <GameVersions>
     <Version>0.46D</Version>

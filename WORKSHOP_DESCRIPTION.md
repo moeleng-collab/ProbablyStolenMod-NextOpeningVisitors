@@ -1,6 +1,11 @@
 # Probably Managed / 经营有方
 
-**Version 1.8.0**  |  **Probably Stolen 0.46D**
+**Version 1.8.1**  |  **Probably Stolen 0.46D**
+
+### 1.8.1 更新
+
+- 背包升级提示新增「使用金属锭进行背包扩容」。在齿轮中关闭该功能后，升级说明和升级入口都会消失，原版背包行为保留，开关本身仍在。
+- 一键上货会按需自动拆分堆叠；从柜台收回物品后按钮不再一直灰色；带食品标签的材料仍可上货；交易加成等抬高官方单价后，会按官方总计退回超出上限的件数。
 
 ### 1.8.0 更新
 
@@ -76,7 +81,12 @@
 
 ## English Description
 
-**Version 1.8.0**  |  **Probably Stolen 0.46D**
+**Version 1.8.1**  |  **Probably Stolen 0.46D**
+
+### 1.8.1 Update
+
+- Backpack upgrade tooltips now include "Use Metal Ingots to expand backpack size". Turning the feature off hides upgrade info and actions; vanilla backpack behavior remains, and the gear toggle stays visible.
+- One-click stocking splits stacks as needed, no longer stays gray after you take items back, still stocks food-tagged materials, and returns extra units if on-counter markups push the official total over the cap.
 
 ### 1.8.0 Update
 

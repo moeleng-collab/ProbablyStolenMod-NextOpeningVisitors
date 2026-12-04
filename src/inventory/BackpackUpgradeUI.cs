@@ -22,7 +22,10 @@ namespace NextOpeningVisitors
 
         private static void CreateTooltip(RichTextBuilder builder, GameItem item)
         {
-            if (builder == null || item == null || !BackpackUpgradeRules.IsSupported(item.identifier)) return;
+            if (builder == null || item == null) return;
+            if (!BackpackUpgradeRules.ShouldShowUpgradeInfo(
+                    FeatureSettings.IsEnabled(ModFeature.BackpackUpgrade),
+                    BackpackUpgradeRules.IsSupported(item.identifier))) return;
             try
             {
                 string locale = BackpackUpgradeLocalization.CurrentLocale();
@@ -30,6 +33,8 @@ namespace NextOpeningVisitors
                 BackpackSize current = BackpackUpgradeRules.GetSize(item.identifier, level);
                 builder.AddLine(BackpackUpgradeLocalization.SizeCurrent(locale, level, current),
                     ignoreEmpty: true, RenderHandler.ColorPalette.LightCyan);
+                builder.AddLine(BackpackUpgradeLocalization.SizeIngotHint(locale),
+                    ignoreEmpty: true, RenderHandler.ColorPalette.LightGray);
                 if (BackpackUpgradeRules.TryGetNextSize(item.identifier, level,
                         out _, out BackpackSize next, out int added))
                 {

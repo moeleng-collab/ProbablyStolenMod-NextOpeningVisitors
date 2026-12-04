@@ -138,6 +138,14 @@ namespace NextOpeningVisitors
                 currentPages >= 1 && currentPages < MaxPages;
         }
 
+        // Upgrade info text, upgrade controls, and upgrade interception
+        // apply only when the feature is on and the item is supported.
+        // Persistence and restore stay independent of this rule.
+        internal static bool ShouldShowUpgradeInfo(bool featureEnabled, bool targetSupported)
+        {
+            return featureEnabled && targetSupported;
+        }
+
         internal static int GetKitTabs(string? identifier)
         {
             return IsSupported(identifier) ? 1 : 0;

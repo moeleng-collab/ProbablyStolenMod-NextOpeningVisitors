@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace NextOpeningVisitors
 {
@@ -8,11 +9,21 @@ namespace NextOpeningVisitors
         private const int MaxContainerDepth = 32;
         private const string ItemBehindLockTag = "ITEM_BEHIND_LOCK_TAG";
         private static bool _running;
+        private static int _lastStockFrame = -1;
 
         internal static void StockOnce()
         {
-            if (_running) return;
+            int frame = SafeUnityFrame();
+            if (_running)
+            {
+                return;
+            }
+            if (_lastStockFrame >= 0 && frame == _lastStockFrame)
+            {
+                return;
+            }
             _running = true;
+            _lastStockFrame = frame;
             try
             {
                 StockOnceCore();
@@ -24,9 +35,16 @@ namespace NextOpeningVisitors
             }
             finally
             {
+                try { RefreshTradeUi(); }
+                catch (Exception) { }
                 _running = false;
-                RefreshTradeUi();
             }
+        }
+
+        private static int SafeUnityFrame()
+        {
+            try { return Time.frameCount; }
+            catch (Exception) { return -1; }
         }
 
         internal static bool CanStockMore()
@@ -52,11 +70,21 @@ namespace NextOpeningVisitors
             if (counter == null) return false;
 
             var onCounter = new HashSet<GameItem>(BackCounterItems());
+            int freeCells = CountFreeCells(counter);
             foreach (StockableItem candidate in CollectCandidates(client, onCounter))
             {
-                if (remainingBudget.HasValue && candidate.EstimatedSale > remainingBudget.Value)
-                    continue;
-                if (counter.TryFindOneValidInventorySlot(candidate.Item) != null)
+                GameItem item = candidate.Item;
+                if (item == null) continue;
+                SlotMarker? slot = counter.TryFindOneValidInventorySlot(item);
+                if (slot == null) continue;
+                int cells = slot.targetItem != null ? 0 : candidate.Key.Cells;
+                int take = OneClickStockingRules.PlannedTakeCount(
+                    Math.Max(1, item.unitCount),
+                    candidate.EstimatedSale,
+                    cells,
+                    remainingBudget,
+                    freeCells);
+                if (take >= 1)
                     return true;
             }
             return false;
@@ -164,15 +192,32 @@ namespace NextOpeningVisitors
 
         private static void StockOnceCore()
         {
-            if (!FeatureSettings.IsEnabled(ModFeature.OneClickStocking)) return;
-            if (!TryGetBuyingClient(out StoreClient? client, out int intent) || client == null) return;
-            if (OneClickStockingRules.IsExplicitlyExcludedIntent(intent)) return;
-            if (!OneClickStockingRules.MayShowStockButton(intent, modeIsBuying: true, stockingEnabled: true))
+            if (!FeatureSettings.IsEnabled(ModFeature.OneClickStocking))
+            {
                 return;
-            if (NegociationUIManager.IsTradeLocked() || client.isBusinessComplete) return;
+            }
+            if (!TryGetBuyingClient(out StoreClient? client, out int intent) || client == null)
+            {
+                return;
+            }
+            if (OneClickStockingRules.IsExplicitlyExcludedIntent(intent))
+            {
+                return;
+            }
+            if (!OneClickStockingRules.MayShowStockButton(intent, modeIsBuying: true, stockingEnabled: true))
+            {
+                return;
+            }
+            if (NegociationUIManager.IsTradeLocked() || client.isBusinessComplete)
+            {
+                return;
+            }
 
             GameGridInventory? counter = Counter();
-            if (counter == null || EmporiumEntry.Instance == null) return;
+            if (counter == null || EmporiumEntry.Instance == null)
+            {
+                return;
+            }
 
             var onCounter = new HashSet<GameItem>(BackCounterItems());
             List<StockableItem> candidates = CollectCandidates(client, onCounter);
@@ -198,69 +243,332 @@ namespace NextOpeningVisitors
                 CountFreeCells(counter));
             var selected = new List<StockableItem>(selectedKeys.Count);
             foreach (StockCandidate key in selectedKeys)
-                selected.Add(candidatesByKey[key]);
+            {
+                if (!candidatesByKey.TryGetValue(key.WithoutTakeCount(), out StockableItem match))
+                    continue;
+                selected.Add(match.WithTakeCount(key.TakeCount));
+            }
             candidates = selected;
 
-            bool placementFailed = TryMoveCandidates(candidates, counter, client, onCounter);
+            long accountedAdded = 0L;
+            bool placementFailed = TryMoveCandidates(
+                candidates, counter, client, onCounter, remainingBudget, ref accountedAdded);
             bool exactTargetMissed = remainingBudget.HasValue &&
-                OfficialSaleTotal(client) < currentSale + remainingBudget.Value;
+                accountedAdded < remainingBudget.Value;
             if (placementFailed || exactTargetMissed)
-                TryMoveCandidates(allCandidates, counter, client, onCounter);
+            {
+                TryMoveCandidates(
+                    allCandidates, counter, client, onCounter, remainingBudget, ref accountedAdded);
+            }
         }
 
         private static bool TryMoveCandidates(
             List<StockableItem> candidates,
             GameGridInventory counter,
             StoreClient client,
-            HashSet<GameItem> onCounter)
+            HashSet<GameItem> onCounter,
+            long? remainingBudget,
+            ref long accountedAdded)
         {
             bool placementFailed = false;
             foreach (StockableItem candidate in candidates)
             {
                 GameItem item = candidate.Item;
                 if (item == null || onCounter.Contains(item)) continue;
-                GameInventory? originalParent = item.parentInventory;
-                long saleBefore = OfficialSaleTotal(client);
-                var counterBefore = new HashSet<GameItem>(counter.childItems);
-                SlotMarker? destination = counter.TryFindOneValidInventorySlot(item);
-                GameItem? stackTarget = destination?.targetItem;
-                int originalStackCount = stackTarget?.unitCount ?? 0;
 
-                int leftover = GraphUtils.TryAcceptAll(counter, item);
-                int stackAdded = stackTarget == null
-                    ? 0
-                    : OneClickStockingRules.StackTransferAmount(originalStackCount, stackTarget.unitCount);
-                bool directlyOnCounter = IsOnCounter(item);
-                bool mergedIntoCounterStack = stackTarget != null && stackAdded > 0;
-                long saleAfter = OfficialSaleTotal(client);
-                bool exceedsBudget = OneClickStockingRules.WouldExceedBudget(
-                    client.useClientBudget,
-                    client.GetBudget(),
-                    saleAfter,
-                    FeatureSettings.GetStockingBudgetAllowance());
-                bool accepted = OneClickStockingRules.IsPlacementAccepted(
-                    leftover, directlyOnCounter, mergedIntoCounterStack);
+                int unitCount = item.unitCount < 1 ? 1 : item.unitCount;
+                long unitSale = candidate.EstimatedSale;
+                int cells = CountOccupiedCells(item);
+                int mergeCells = 0;
+                SlotMarker? peekSlot = counter.TryFindOneValidInventorySlot(item);
+                if (peekSlot != null && peekSlot.targetItem != null)
+                    mergeCells = 0;
+                else
+                    mergeCells = cells;
 
-                if (exceedsBudget || !accepted)
+                long? remainingForPlan = remainingBudget.HasValue
+                    ? remainingBudget.Value - accountedAdded
+                    : (long?)null;
+                int planned = OneClickStockingRules.PlannedTakeCount(
+                    unitCount,
+                    unitSale,
+                    mergeCells,
+                    remainingForPlan,
+                    CountFreeCells(counter));
+                if (candidate.TakeCount > 0)
+                    planned = Math.Min(planned, candidate.TakeCount);
+                if (planned < 1)
                 {
-                    bool reverted = RevertCandidate(
-                        counter, counterBefore, item, originalParent, stackTarget, originalStackCount);
-                    placementFailed = true;
-                    if (!reverted || OfficialSaleTotal(client) > saleBefore)
-                    {
-                        NextOpeningVisitorsMod.Log?.Warning(
-                            "Could not completely revert an over-budget or partial stocking move; " +
-                            "further automatic moves were stopped for this pass. Item: " + item.identifier);
-                        return placementFailed;
-                    }
                     continue;
                 }
 
-                // A fully stacked source has no direct parent on the counter, but its
-                // newly added units are a real placement and were budget-checked above.
-                onCounter.Add(item);
+                int alreadyPlaced = 0;
+                long learnedOfficialUnitSale = 0L;
+                for (int step = 0; step < 40; step++)
+                {
+                    long officialNow = OfficialSaleTotal(client);
+                    long? cap = OneClickStockingRules.AllowedSaleCap(
+                        client.useClientBudget,
+                        client.GetBudget(),
+                        FeatureSettings.GetStockingBudgetAllowance());
+                    long unitForCap = learnedOfficialUnitSale > 0
+                        ? learnedOfficialUnitSale
+                        : unitSale;
+                    long accountedSale = officialNow;
+                    if (remainingBudget.HasValue)
+                    {
+                        long startSale = remainingBudget.HasValue && cap.HasValue
+                            ? cap.Value - remainingBudget.Value
+                            : 0L;
+                        if (startSale < 0) startSale = 0L;
+                        accountedSale = OneClickStockingRules.EffectiveSaleForCap(
+                            officialNow, startSale + accountedAdded);
+                    }
+                    long? remainCap = cap.HasValue
+                        ? (cap.Value - accountedSale < 0 ? 0L : cap.Value - accountedSale)
+                        : (long?)null;
+                    if (learnedOfficialUnitSale > 0)
+                    {
+                        int sourceLeft = item.unitCount < 1 ? 0 : item.unitCount;
+                        planned = OneClickStockingRules.TightenPlannedTake(
+                            planned, alreadyPlaced, sourceLeft, learnedOfficialUnitSale, remainCap);
+                    }
+                    else if (remainCap.HasValue && unitForCap > 0 &&
+                        OneClickStockingRules.MaxAffordableUnits(1, unitForCap, remainCap) < 1)
+                    {
+                        break;
+                    }
+                    int remainingTake = OneClickStockingRules.RemainingTake(planned, alreadyPlaced);
+                    int request = OneClickStockingRules.PreferredAcceptRequest(remainingTake);
+                    if (request < 1) break;
+                    if (item.unitCount < 1) break;
+
+                    GameInventory? originalParent = item.parentInventory;
+                    long saleBefore = OfficialSaleTotal(client);
+                    var counterBefore = new HashSet<GameItem>(counter.childItems);
+                    SlotMarker? destination = counter.TryFindOneValidInventorySlot(item);
+                    if (destination == null)
+                    {
+                        break;
+                    }
+                    GameItem? stackTarget = destination.targetItem;
+                    int originalStackCount = stackTarget?.unitCount ?? 0;
+
+                    // Official player drop of a partial stack: GraphUtils.TryAcceptAll
+                    // then SlotMarker.TryAcceptOnce, which calls GetSplitItem when
+                    // the requested amount is less than unitCount, or moves the
+                    // whole stack when it fits. The back counter often accepts
+                    // only 1 unit per call (MaxNumAdd defaults to 1). Leftover
+                    // greater than 0 is not a failed click: keep under-budget
+                    // units and continue until the planned take is filled.
+                    item.parentInventory?.Validate();
+                    counter.Validate();
+                    int leftover;
+                    try
+                    {
+                        leftover = GraphUtils.TryAcceptAll(counter, item, request);
+                    }
+                    catch (Exception)
+                    {
+                        leftover = request;
+                    }
+                    int stackAdded = stackTarget == null
+                        ? 0
+                        : OneClickStockingRules.StackTransferAmount(originalStackCount, stackTarget.unitCount);
+                    bool directlyOnCounter = IsOnCounter(item);
+                    int cloneUnits = 0;
+                    foreach (GameItem placedItem in counter.childItems)
+                    {
+                        if (!counterBefore.Contains(placedItem))
+                            cloneUnits += placedItem.unitCount < 1 ? 1 : placedItem.unitCount;
+                    }
+                    int placed = OneClickStockingRules.OfficialUnitsPlaced(request, leftover);
+                    if (placed < 1)
+                    {
+                        if (stackAdded > 0) placed = stackAdded;
+                        else if (cloneUnits > 0) placed = cloneUnits;
+                        else if (directlyOnCounter) placed = request;
+                    }
+                    long saleAfter = OfficialSaleTotal(client);
+                    long stepUnit = OneClickStockingRules.OfficialUnitSaleFromDelta(
+                        saleBefore, saleAfter, placed);
+                    if (stepUnit > 0)
+                        learnedOfficialUnitSale = stepUnit;
+                    long officialUnit = learnedOfficialUnitSale > 0
+                        ? learnedOfficialUnitSale
+                        : unitSale;
+                    bool exceedsBudget = OneClickStockingRules.WouldExceedBudget(
+                        client.useClientBudget,
+                        client.GetBudget(),
+                        saleAfter,
+                        FeatureSettings.GetStockingBudgetAllowance());
+                    // Official post-placement tablet Σ is the cap source of truth.
+                    // In-storage GetNegociatedValue may omit on-counter deal markup.
+
+                    if (exceedsBudget)
+                    {
+                        int kept = OneClickStockingRules.UnitsKeptUnderOfficialCap(
+                            placed, officialUnit, saleBefore, cap);
+                        int overflow = OneClickStockingRules.OverflowUnitsToRevert(placed, kept);
+                        bool reverted;
+                        if (overflow >= placed)
+                        {
+                            reverted = RevertCandidate(
+                                counter, counterBefore, item, originalParent, stackTarget, originalStackCount);
+                            kept = 0;
+                            overflow = placed;
+                        }
+                        else
+                        {
+                            reverted = RevertOverflowUnits(
+                                counter, counterBefore, item, originalParent,
+                                stackTarget, originalStackCount, overflow);
+                            long saleAfterPartial = OfficialSaleTotal(client);
+                            if (cap.HasValue && saleAfterPartial > cap.Value)
+                            {
+                                reverted = RevertCandidate(
+                                    counter, counterBefore, item, originalParent, stackTarget, originalStackCount);
+                                kept = 0;
+                                overflow = placed;
+                            }
+                        }
+                        long saleAfterRevert = OfficialSaleTotal(client);
+                        bool actuallyReverted = RevertActuallyHappened(
+                            reverted, saleAfter, saleAfterRevert, overflow);
+                        if (kept > 0)
+                        {
+                            long keptSale = saleAfterRevert - saleBefore;
+                            if (keptSale < OneClickStockingRules.StackSale(officialUnit, kept))
+                                keptSale = OneClickStockingRules.StackSale(officialUnit, kept);
+                            if (keptSale < 0) keptSale = 0;
+                            accountedAdded += keptSale;
+                            alreadyPlaced += kept;
+                        }
+                        else
+                        {
+                        }
+                        if (cap.HasValue && saleAfterRevert > cap.Value)
+                        {
+                            NextOpeningVisitorsMod.Log?.Warning(
+                                "Could not completely revert an over-budget stocking move; " +
+                                "further automatic moves were stopped for this pass. Item: " + item.identifier);
+                            return true;
+                        }
+                        break;
+                    }
+
+                    if (!OneClickStockingRules.ShouldKeepStockingTransfer(placed, exceedsBudget))
+                    {
+                        break;
+                    }
+
+                    long addedSale = saleAfter - saleBefore;
+                    long accountedDelta = OneClickStockingRules.StackSale(officialUnit, placed);
+                    if (addedSale < accountedDelta) addedSale = accountedDelta;
+                    if (addedSale < 0) addedSale = 0;
+                    accountedAdded += addedSale;
+                    alreadyPlaced += placed;
+                    // A partial split leaves the remainder on the source item in its
+                    // original inventory; only consume the source when it actually
+                    // left, so a later pass can still take more remaining units if
+                    // accounted budget remains.
+                    if (IsOnCounter(item) || item.unitCount < 1)
+                    {
+                        onCounter.Add(item);
+                        break;
+                    }
+                }
             }
             return placementFailed;
+        }
+
+        private static bool RevertActuallyHappened(
+            bool apiSaidOk, long saleBeforeRevert, long saleAfterRevert, int overflowUnits)
+        {
+            if (saleAfterRevert < saleBeforeRevert) return true;
+            if (overflowUnits < 1) return false;
+            return apiSaidOk && saleAfterRevert <= saleBeforeRevert;
+        }
+
+        private static bool RevertOverflowUnits(
+            GameGridInventory counter,
+            HashSet<GameItem> counterBefore,
+            GameItem item,
+            GameInventory? originalParent,
+            GameItem? stackTarget,
+            int originalStackCount,
+            int overflowUnits)
+        {
+            if (overflowUnits < 1) return true;
+            bool success = true;
+            int stillToReturn = overflowUnits;
+
+            if (stackTarget != null)
+            {
+                int added = OneClickStockingRules.StackTransferAmount(
+                    originalStackCount, stackTarget.unitCount);
+                int toReturn = stillToReturn < added ? stillToReturn : added;
+                if (toReturn > 0)
+                {
+                    int before = stackTarget.unitCount;
+                    SlotMarker.StackItemUnchecked(stackTarget, item, toReturn);
+                    int returned = before - stackTarget.unitCount;
+                    if (returned < 0) returned = 0;
+                    stillToReturn -= returned;
+                    if (returned < 1) success = false;
+                }
+            }
+
+            var introduced = new List<GameItem>();
+            foreach (GameItem placed in counter.childItems)
+                if (!counterBefore.Contains(placed)) introduced.Add(placed);
+            foreach (GameItem placed in introduced)
+            {
+                if (stillToReturn < 1) break;
+                if (placed == null) continue;
+                int count = placed.unitCount < 1 ? 1 : placed.unitCount;
+                int request = stillToReturn < count ? stillToReturn : count;
+                int returned = ReturnUnitsToOrigin(placed, originalParent, request);
+                stillToReturn -= returned;
+                if (returned < request) success = false;
+            }
+
+            if (stillToReturn > 0 && IsOnCounter(item))
+            {
+                int count = item.unitCount < 1 ? 1 : item.unitCount;
+                int request = stillToReturn < count ? stillToReturn : count;
+                int returned = ReturnUnitsToOrigin(item, originalParent, request);
+                stillToReturn -= returned;
+                if (returned < request) success = false;
+            }
+
+            return stillToReturn <= 0 && success;
+        }
+
+        private static int ReturnUnitsToOrigin(
+            GameItem item, GameInventory? originalParent, int units)
+        {
+            if (item == null || units < 1) return 0;
+            int count = item.unitCount < 1 ? 1 : item.unitCount;
+            if (units >= count)
+                return Revert(item, originalParent) ? count : 0;
+
+            GameInventory? dest = originalParent;
+            if (dest == null && EmporiumEntry.Instance != null)
+                dest = EmporiumEntry.Instance.invElement;
+            if (dest == null) return 0;
+            try
+            {
+                item.parentInventory?.Validate();
+                dest.Validate();
+                int leftover = GraphUtils.TryAcceptAll(dest, item, units);
+                int returned = OneClickStockingRules.OfficialUnitsPlaced(units, leftover);
+                return returned < 0 ? 0 : returned;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
         }
 
         private static bool RevertCandidate(
@@ -295,7 +603,9 @@ namespace NextOpeningVisitors
 
         private static bool Revert(GameItem item, GameInventory? originalParent)
         {
-            if (item == null) return false;
+            // A split clone merged back into the source stack is destroyed
+            // (Unity fake-null). That is a successful revert, not a failure.
+            if (item == null) return true;
             if (originalParent != null && item.parentInventory == originalParent) return true;
             if (originalParent != null && GraphUtils.TryAcceptAll(originalParent, item) == 0 &&
                 item.parentInventory == originalParent)
@@ -333,22 +643,50 @@ namespace NextOpeningVisitors
             int depth)
         {
             if (item == null || !seen.Add(item)) return;
-            if (onCounter.Contains(item)) return;
-            if (depth > MaxContainerDepth) return;
-            if (!GeneralHelper.IsItemOwned(item)) return;
-            if (item.IsTag(ItemBehindLockTag)) return;
-            if (IsInsideToolbox(item)) return;
-            if (!OneClickStockingRules.MayStockItemFromCurrentLocation(IsInsideMachine(item)))
+            if (onCounter.Contains(item))
+            {
                 return;
+            }
+            if (depth > MaxContainerDepth)
+            {
+                return;
+            }
+            if (!GeneralHelper.IsItemOwned(item))
+            {
+                return;
+            }
+            if (item.IsTag(ItemBehindLockTag))
+            {
+                return;
+            }
+            if (IsInsideToolbox(item))
+            {
+                return;
+            }
+            if (!OneClickStockingRules.MayStockItemFromCurrentLocation(IsInsideMachine(item)))
+            {
+                return;
+            }
 
             bool machineHost = IsMachineHost(item);
-            if (client.IsClientBuyingThisItem(item) && !LockForSaleStore.ShouldExclude(item) &&
-                !machineHost)
+            bool buying = false;
+            bool excluded = false;
+            try { buying = client.IsClientBuyingThisItem(item); }
+            catch (Exception)
+            {
+                buying = false;
+            }
+            try { excluded = LockForSaleStore.ShouldExclude(item); }
+            catch (Exception)
+            {
+                excluded = true;
+            }
+            if (buying && !excluded && !machineHost)
             {
                 int cells = CountOccupiedCells(item);
                 if (cells > 0)
                 {
-                    long estimated = (int)item.GetNegociatedValue();
+                    long estimated = PlannedUnitSale(item);
                     result.Add(new StockableItem(item, parent, estimated, cells));
                 }
                 return;
@@ -358,27 +696,38 @@ namespace NextOpeningVisitors
             {
                 // A customer buying the machine itself may receive the whole unit,
                 // but stocking must never strip installed parts or machine-internal items.
-                if (client.IsClientBuyingThisItem(item) && !LockForSaleStore.ShouldExclude(item))
+                if (buying && !excluded)
                 {
                     int cells = CountOccupiedCells(item);
                     if (cells > 0)
                     {
-                        long estimated = (int)item.GetNegociatedValue();
+                        long estimated = PlannedUnitSale(item);
                         result.Add(new StockableItem(item, parent, estimated, cells));
                     }
                 }
                 return;
             }
 
-            if (LockHelper.IsCurrentlyLocked(item)) return;
-            if (item.IsTag("ADV_GUN_TAG")) return;
-            if (item.contentWindow == null) return;
+            if (LockHelper.IsCurrentlyLocked(item))
+            {
+                return;
+            }
+            if (item.IsTag("ADV_GUN_TAG"))
+            {
+                return;
+            }
+            if (item.contentWindow == null)
+            {
+                return;
+            }
             if (!OneClickStockingRules.MayRecurseIntoItemContents(
                     false,
                     LockHelper.IsCurrentlyLocked(item),
                     item.IsTag("ADV_GUN_TAG"),
                     item.contentWindow != null))
+            {
                 return;
+            }
 
             foreach (GameItem child in GraphUtils.FindChildrenType<GameItem>(item))
             {
@@ -386,6 +735,37 @@ namespace NextOpeningVisitors
                 GameInventory childParent = child.parentInventory ?? parent;
                 Collect(child, childParent, client, onCounter, result, seen, depth + 1);
             }
+        }
+
+        private static bool SafeBuying(StoreClient client, GameItem item)
+        {
+            try { return client != null && item != null && client.IsClientBuyingThisItem(item); }
+            catch (Exception) { return false; }
+        }
+
+        private static bool SafeExcluded(GameItem item)
+        {
+            try { return item != null && LockForSaleStore.ShouldExclude(item); }
+            catch (Exception) { return false; }
+        }
+
+        private static long PlannedUnitSale(GameItem item)
+        {
+            long official = 0L;
+            if (item != null)
+                official = (int)item.GetNegociatedValue();
+            int unitCount = item != null && item.unitCount > 1 ? item.unitCount : 1;
+            long hint = 0L;
+            try
+            {
+                if (item != null)
+                    hint = item.GetValue(null, null, singleValue: true);
+            }
+            catch (Exception)
+            {
+                hint = 0L;
+            }
+            return OneClickStockingRules.UnitSaleForPlanning(official, unitCount, hint);
         }
 
         private static bool IsMachineHost(GameItem item)
@@ -510,17 +890,34 @@ namespace NextOpeningVisitors
         private readonly struct StockableItem
         {
             internal StockableItem(GameItem item, GameInventory parent, long estimatedSale, int cells)
+                : this(item, parent, estimatedSale, cells, 0)
+            {
+            }
+
+            internal StockableItem(
+                GameItem item, GameInventory parent, long estimatedSale, int cells, int takeCount)
             {
                 Item = item;
                 Parent = parent;
                 EstimatedSale = estimatedSale;
-                Key = new StockCandidate(item.identifier ?? "", item.GetHashCode(), estimatedSale, cells);
+                string identifier = item != null ? (item.identifier ?? "") : "";
+                int stableId = item != null ? item.GetHashCode() : 0;
+                int unitCount = item != null && item.unitCount > 1 ? item.unitCount : 1;
+                Key = new StockCandidate(
+                    identifier, stableId, estimatedSale, cells, unitCount, 0);
+                TakeCount = takeCount;
             }
 
             internal GameItem Item { get; }
             internal GameInventory Parent { get; }
             internal long EstimatedSale { get; }
             internal StockCandidate Key { get; }
+            internal int TakeCount { get; }
+
+            internal StockableItem WithTakeCount(int takeCount)
+            {
+                return new StockableItem(Item, Parent, EstimatedSale, Key.Cells, takeCount);
+            }
         }
     }
 }

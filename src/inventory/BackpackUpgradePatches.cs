@@ -22,7 +22,10 @@ namespace NextOpeningVisitors
     {
         private static bool Prefix(GameItem source, GameItem target)
         {
-            if (target == null || !BackpackUpgradeRules.IsSupported(target.identifier)) return true;
+            if (target == null) return true;
+            if (!BackpackUpgradeRules.ShouldShowUpgradeInfo(
+                    FeatureSettings.IsEnabled(ModFeature.BackpackUpgrade),
+                    BackpackUpgradeRules.IsSupported(target.identifier))) return true;
             try { BackpackUpgradeAdapter.TryUpgradeSize(source, target); }
             catch (Exception exception)
             {
@@ -39,6 +42,9 @@ namespace NextOpeningVisitors
         private static void Postfix(GameItem bay, ref int __result)
         {
             if (__result != 0) return;
+            if (!BackpackUpgradeRules.ShouldShowUpgradeInfo(
+                    FeatureSettings.IsEnabled(ModFeature.BackpackUpgrade),
+                    BackpackUpgradeRules.IsSupported(bay?.identifier))) return;
             try { __result = BackpackUpgradeRules.GetKitTabs(bay?.identifier); }
             catch (Exception exception)
             {
@@ -75,9 +81,12 @@ namespace NextOpeningVisitors
     {
         private static bool Prefix(RichTextBuilder builder, GameItem item)
         {
-            // The official late-tooltip hook adds localized size and page lines
-            // for these backpacks, so suppress only their duplicate native line.
-            return !BackpackUpgradeRules.IsSupported(item?.identifier);
+            // When the feature is on, the official late-tooltip hook adds
+            // localized size and page lines, so suppress the duplicate native
+            // line. When the feature is off, leave the official tooltip alone.
+            return !BackpackUpgradeRules.ShouldShowUpgradeInfo(
+                FeatureSettings.IsEnabled(ModFeature.BackpackUpgrade),
+                BackpackUpgradeRules.IsSupported(item?.identifier));
         }
     }
 }

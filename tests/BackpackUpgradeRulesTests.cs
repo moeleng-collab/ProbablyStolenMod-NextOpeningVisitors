@@ -87,6 +87,12 @@ internal static class BackpackUpgradeRulesTests
             "Modular, technician, storage and unknown items are excluded");
         assert(BackpackUpgradeRules.GetKitTabs("storage_bay") == 0,
             "The mod does not replace the official storage kit rule");
+        assert(BackpackUpgradeRules.ShouldShowUpgradeInfo(true, true),
+            "Upgrade info text shows when the feature is on for a supported backpack");
+        assert(!BackpackUpgradeRules.ShouldShowUpgradeInfo(false, true) &&
+            !BackpackUpgradeRules.ShouldShowUpgradeInfo(true, false) &&
+            !BackpackUpgradeRules.ShouldShowUpgradeInfo(false, false),
+            "Upgrade info text and upgrade UI stay hidden when the feature is off or the item is unsupported");
         assert(BackpackUpgradeRules.CanUpgradeSize(true, true, true, true, 0),
             "An owned base backpack can be upgraded");
         assert(!BackpackUpgradeRules.CanUpgradeSize(false, true, true, true, 0) &&
@@ -120,5 +126,16 @@ internal static class BackpackUpgradeRulesTests
             "Unknown backpack upgrade locale uses English");
         assert(BackpackUpgradeLocalization.SizeCurrent("zh", 0, new BackpackSize(3, 3)) == "尺寸：3×3（等级 0/3）",
             "Chinese current size text is exact");
+        assert(BackpackUpgradeLocalization.SizeIngotHint("zh") == "使用金属锭进行背包扩容",
+            "Chinese metal-ingot hint uses the requested wording");
+        assert(BackpackUpgradeLocalization.SizeIngotHint("en") == "Use Metal Ingots to expand backpack size",
+            "English metal-ingot hint is the natural equivalent");
+        assert(BackpackUpgradeLocalization.SizeIngotHint("nl") == BackpackUpgradeLocalization.SizeIngotHint("en"),
+            "Unknown locale uses the English metal-ingot hint");
+        assert(BackpackUpgradeRules.ShouldShowUpgradeInfo(true, true),
+            "The metal-ingot hint is shown with the upgrade info when the feature is on");
+        assert(!BackpackUpgradeRules.ShouldShowUpgradeInfo(false, true) &&
+            !BackpackUpgradeRules.ShouldShowUpgradeInfo(true, false),
+            "The metal-ingot hint stays hidden when the feature is off or the item is unsupported");
     }
 }

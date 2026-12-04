@@ -1,5 +1,104 @@
 # 当前验证记录
 
+## 2026-12-04 1.8.1 正式包（用户自行上传）
+
+用户于约 13:05 CST Asia/Shanghai 要求打正式包并给出更新说明 BBCode，由用户自行上传。未调用 `SubmitItemUpdate` 或 `CreateItem`，未新建 Workshop 项目，未提交或推送 Git，未改模组制造机。
+
+版本判定：本地工坊订阅 `3829299781` 的 DLL 与 2026-11-30 的 1.8.0 发布包逐字节相同（416,256 字节，SHA-256 `d02e63780c723b191bb19379e2da40c7025f50c63ddbc832d4dc02328a41e21b`），远程页面亦为 Version 1.8.0。因此已升为 **1.8.1**。范围是 1.8.0 发布之后的背包提示／开关修复、金属锭说明句，以及一键上货拆分、按钮灰态、食品标签材料和官方总计超限退回。正式包已拆除临时诊断日志且不改变上货行为；公开 BBCode 不提及该日志。不含精准吸附／滤芯对换。
+
+- 规则回归：`PASS: 4773 assertions`。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `870`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建与发布 DLL：425,984 字节，SHA-256 `28cad6ee76bab0ae020009854f921c23034241ba853005e550ec4b1c756ec06e`。ZIP：`release/NextOpeningVisitors-1.8.1.zip`，166,110 字节，SHA-256 `b91494f1e9144caa7defacf3a7de9f386ebfbecf40f5b6ac74c6e4606b75fa19`，23 个文件。清单 `ID` 仍为 `nextopeningvisitors`，`ModVersion` 为 `1.8.1`。
+- **未安装 Mods**（游戏当时正在运行）。当前 Mods DLL 仍为 442,368 字节、`5c6a9627…`，与正式包不同（正式包已去掉诊断日志）。详见[1.8.1 发布记录](v1.8.1.md)。
+
+## 2026-12-04 背包升级提示增加金属锭说明
+
+用户于约 12:57 CST Asia/Shanghai 要求在背包升级说明文字中加一句「使用金属锭进行背包扩容」，并附上「背包（大）」的中文提示截图。本句加在升级说明块里、紧挨尺寸／档位行之后、下一档之前，不替换现有行；扩建套件仍用原来的「储藏区扩建套件：再增加 1 页」。英文对照为 `Use Metal Ingots to expand backpack size`，写入既有 `BackpackUpgradeLocalization` 的 11 种语言表，未知语言回退英文。该句属于既有升级说明，受同一条 `ShouldShowUpgradeInfo` 约束：功能关闭时不显示。不改升级公式、尺寸表、页数、读档恢复、金属锭／套件升级行为或一键上货逻辑；临时诊断日志未动。本轮不升版、不打包、不上传、不提交 Git，也不安装 Mods（游戏很可能仍在运行）。
+
+手册已同步：`docs/technical/backpack-upgrade.md`、`docs/features/feature-settings.md`、`docs/v1.8.0-update.md`、`docs/validation/v1.8.0.md`。
+
+- 规则回归：`PASS: 4773 assertions`，由上一构建的 4757 增加 16 条（11 种语言新键非空，以及中文原句、英文对照、未知语言回退英文、功能开启显示／关闭隐藏）。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `898`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建 DLL：`Modding\\NextOpeningVisitors\\build\\NextOpeningVisitors.dll`，442,368 字节，SHA-256 `5c6a962796749e3e8f80add7c403f4fab8483705255ebf237635354fab2b6aa3`。**未安装 Mods**。`Mods\\NextOpeningVisitors\\NextOpeningVisitors.dll` 仍为上一修复的 441,344 字节，SHA-256 `fd34be0511b0db49917f3e394c0d513a16e518f36de947be044be75a99a1cff6`。清单 `ID` 仍为 `nextopeningvisitors`，`ModVersion` 仍为 `1.8.0`。未打包、未上传、未升版、未提交 Git。
+- 游戏内验收：未执行。须用户完全退出后再把该 `build` DLL 装进 Mods 并完全重启。读档后悬停普通背包，升级说明块应变为：当前尺寸与等级、「使用金属锭进行背包扩容」、下一档（或尺寸满级）、页数、扩建套件行（或页数满级）。关闭「普通背包升级」后整块说明（含这一句）应隐藏。
+
+## 2026-12-03 背包升级说明文字未随功能开关关闭
+
+用户于约 20:44 CST Asia/Shanghai 反馈：关闭模组管理齿轮中的「普通背包升级」后，该功能的信息说明文字仍显示。已确认一键上货超额保留修复可用；用户已完全退出，并允许直接安装本修复。
+
+根因：`BackpackUpgradeUI.CreateTooltip` 只要物品属于 9 种普通背包，就在提示中追加尺寸等级、当前／下一档尺寸、页数和扩建套件说明，没有读取 `ModFeature.BackpackUpgrade`。同时 `BackpackNativeStorageTooltipPatch` 在功能关闭时仍拦截原版 `StorageExpansionHelper.CreateTooltip`，原版提示也被挡住。金属锭与扩建套件的「可否升级」判定原先已看开关；升级公式、尺寸表、页数和读档恢复未改。
+
+实现：新增纯规则 `BackpackUpgradeRules.ShouldShowUpgradeInfo`，仅在功能开启且目标受支持时为真。说明文字、原版提示拦截、扩建套件目标拦截和金属锭处理拦截都改走该规则。功能关闭时不再显示升级说明、不再显示升级控件，背包窗口恢复原版提示；齿轮开关本身始终可见。本轮不升版、不打包、不上传、不提交 Git。临时一键上货诊断日志未拆除，以免改到已确认可用的上货逻辑。
+
+手册已同步：`docs/technical/backpack-upgrade.md`、`docs/features/feature-settings.md`、`docs/v1.8.0-update.md`、`docs/validation/v1.8.0.md`。
+
+- 规则回归：`PASS: 4757 assertions`，由上一构建的 4755 增加 2 条：功能开启且目标受支持时显示说明；功能关闭或不支持物品时隐藏说明与升级 UI。既有尺寸表、页数、容量和上货规则回归通过。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `897`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建并安装 DLL：`Modding\\NextOpeningVisitors\\build\\NextOpeningVisitors.dll` 与 `Mods\\NextOpeningVisitors\\NextOpeningVisitors.dll` 均为 441,344 字节，SHA-256 `fd34be0511b0db49917f3e394c0d513a16e518f36de947be044be75a99a1cff6`，二者一致。清单 `ID` 仍为 `nextopeningvisitors`，`ModVersion` 仍为 `1.8.0`。未打包、未上传、未升版、未提交 Git。
+- 游戏内验收：未执行。须完全重启游戏后，在载入存档前于齿轮中关闭「普通背包升级」并应用，确认背包提示不再出现尺寸／页数说明、不能再用金属锭或扩建套件升级、原版背包行为保留，且齿轮开关仍可见；再打开开关并应用，确认说明文字与升级入口恢复。只读档不够。
+
+## 2026-12-03 一键上货超额后保留能装下的件数（大型韧棉纤维）
+
+用户安装 16:15 诊断日志 DLL（436,736 字节，SHA-256 `c26110a210fdacb6610ea4fcf50ccf5a2db3dbbc8aa62dbd01813c27cb7ca143`）后，发回 `stocking-debug.log`。根因已由该日志证实，不是目的地指错：
+
+顾客杰克逊博士 / 发明家，预算 316，档位不高于预算，官方后柜台当时为空（`officialSale=0`）。候选在「储藏区（扩建）」：大型韧棉纤维 / `kotton_fiber`，8 件，规划单价 61，`plannedTake=5`。一次放入 5 件后官方总计 0→380（380÷5=76，与交易加成 +25% 相符），整批撤回，来源回到 8 件，`placedUnits=0`，且 `reverted=False` 与件数已还原不符。同一次点击（或同一秒）写了约 7 段几乎相同的会话。
+
+手册已先更新：`docs/features/one-click-stocking-and-profit.md`、`docs/technical/one-click-stocking-and-profit.md`。实现改为：上柜后以官方总计为上限真相源；优先每次接受 1 件并在学到官方单价后收紧规划；超限只撤回装不下的件数（本例保留 4、退 1）。临时诊断日志保留，并修正 `reverted` 误报；同一帧的 `StockOnce` 重入只记日志、不再跑第二遍。本轮不升版，不改锁定出售、模组制造机或吸附剂/灌水器，不加新开关。
+
+- 规则回归：`PASS: 4755 assertions`，含规划单价 61、上柜后官方单价 76、预算 316、规划 5 件必须保留 4、退回 1，而不是保留 0；4×76=304 允许，5×76=380 不允许。该用例在「超限则撤回整步 5 件」的旧规则下会失败。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `896`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建 DLL：`Modding\\NextOpeningVisitors\\build\\NextOpeningVisitors.dll`，441,344 字节，SHA-256 `ba529d87b6dcabb02d681144406122b2056d3b2e13577513e005622dbff94112`。**不安装 Mods**（即使用户当时不在游戏中，本轮也只把 DLL 留在 `build\\`）。未打包、未上传、未升版、未提交 Git。游戏内复验须完全退出后再把该 `build` DLL 装进 Mods 并重启；只读档不够。请点一次一键上货，确认柜台上留有 4 件大型韧棉纤维、官方总计 ≤ 316、储藏区留 4 件，并核对 `stocking-debug.log`：有保留件数、总计不超上限、不是整批超额撤回；同一点击不应再出现约 7 段完整搬运会话。
+
+## 2026-12-03 一键上货临时诊断日志（大型韧棉纤维移位未上柜）
+
+用户完全退出并安装 15:16 的 FOOD / `UnitSaleForPlanning` DLL（421,376 字节，SHA-256 `3d3f3211255d48238407627c740347439cebad0c4d0a22e3437653474ea80d9b`）后复验。反馈：点击一键上货，大型韧棉纤维在「储藏区（扩建）」里位置变化，但没有上到柜台；并要求用日志精确排查。
+
+场景：第 54 天周五，顾客杰克逊博士（官方发明家），买卖页，预算 316，官方总计 41，利润 23，柜台上已有一件电子元件（整洁）议价 41，「出售 1 件商品」可点，「一键上货」可点（非灰）。悬停物：大型韧棉纤维（帕斯泰尔公司），仅 `[材料]`，单价 60、总价 240（4 件堆），提示「议价（种植）」。官方 identifier 为 `kotton_fiber`（`CreateLargeKotton`，`unitValue` 60）。
+
+本轮以临时诊断日志为主要交付，不改移动逻辑、不升版、不加开关。静态代码显示 `Counter()` 指向官方 `backInvinvElement`（与 `GetBackInvItems` 相同），尚未被日志证实或证伪「目的地其实是储藏区」或「拆分/回滚把物品放回了另一个格子」。日志路径与字段见技术手册第 11 节。
+
+- 规则回归：`PASS: 4741 assertions`
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `883`，HardFlags: `0`，Findings: `0`。
+- 构建 DLL：`Modding\\NextOpeningVisitors\\build\\NextOpeningVisitors.dll`，436,736 字节，SHA-256 `c26110a210fdacb6610ea4fcf50ccf5a2db3dbbc8aa62dbd01813c27cb7ca143`。构建时不安装 Mods（用户可能仍在游戏中）。未打包、未上传、未升版、未提交 Git。请完全退出后再安装该 DLL 并重启，点一次一键上货，然后把 `C:\\Users\\lkk\\AppData\\LocalLow\\Questing Goose Studio\\Probably Stolen\\ModData\\nextopeningvisitors\\stocking-debug.log` 发回。
+
+用户已发回该日志；根因已证实为上柜后官方单价被交易加成抬高后整批撤回。后续修复与新构建见上文 2026-12-03「超额后保留能装下的件数」。
+
+## 2026-12-03 带食物标签的韧棉织物无法一键上货（候选）
+
+用户于 14:28 CST Asia/Shanghai 完全退出后，安装并试玩了 14:08 的拆堆循环 + `RefreshNow` 按钮修复 DLL（420,352 字节，SHA-256 `afa4f2e05e6bdf67f350009ded69a1c76ebd670e16330a6ca8e1fd03efd2eb1e`）。随后反馈：只有标签里带「食物」的韧棉无法一键上货，不带食物标签的可以。截图为开着的「储藏区（扩建）」窗口，提示为韬棉织物 / `kotton_fabric`，`[材料][过滤器][食物]`，单价 65、总价 11570（=178×65），「议价（餐饮）」，100 kcal，耐久 1000/1000，堆数 178。
+
+根因（对照活代码、0.46D 官方 API，以及同局装载的熟练度模组字符串/IL，不是猜测）：
+
+1. 官方发明家只把 MATERIAL 加入购买标签，不会把 FOOD 加入黑名单。`SetGameItemType("FOOD")` 只追加类型，不删除 MATERIAL。`IsClientBuyingThisItem` 与官方出售按钮同一套判定，材料买家对这件织物应为 true。模组收集路径也没有「有 FOOD 就跳过」的过滤器；锁定出售按 `identifier`，会同时排除带食物与不带食物的韧棉，不能解释本次差异。
+2. 官方 `GetNegociatedValue()` 不乘 `unitCount`。提示里的 65 / 11570 来自另一套 `GetValue(..., singleValue)`。若规划把 11570 当成单价，剩余额度大约 171 时 `PlannedTakeCount` 为 0，整堆被跳过；不带食物标签、议价数字仍是 65 的同类堆则能上。提示行「议价（餐饮）」是熟练度系统餐饮分类的议价特征文案（`prof_feat_markup`），该模组在 `GetNegociatedValue` 前会挂百分比加成，本身不应把单价变成 11570；但规划必须能抵御「运行时读到堆叠总价」这一跳过方式。
+3. 扩建储物箱是官方 `STORAGE`，不是机器；`MachineryPanelRow.CollectStorage` 会收集所有页签。不得把本次差异单独解释成「只是少扫了一页」——用户给出的差异是食物标签。
+
+手册已先更新：`docs/features/one-click-stocking-and-profit.md`、`docs/technical/one-click-stocking-and-profit.md`。实现增加 `UnitSaleForPlanning` / `OfficialBuyerAcceptsItemTypes` / `IsEdibleProduceStockableForMaterialBuyer`，收集候选时写入还原后的规划单价；运行时仍调用官方 `IsClientBuyingThisItem`。本轮不升版，不改锁定出售文件，不改模组制造机。
+
+- 规则回归：`PASS: 4741 assertions`，含 MATERIAL+FILTER+FOOD、178 件、11570/65、材料买家、剩余 171 必须可上货；真单价 65 不得被误除；官方黑名单含 FOOD 或额度不够一件时仍不可上。该用例在用 11570 当单价时会失败。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `854`，HardFlags: `0`，Findings: `0`。
+- 构建 DLL：`Modding\\NextOpeningVisitors\\build\\NextOpeningVisitors.dll`，421,376 字节，SHA-256 `3d3f3211255d48238407627c740347439cebad0c4d0a22e3437653474ea80d9b`。`构建时游戏未在运行，build.py 已同时安装到 Mods\\NextOpeningVisitors\\，与 build 哈希一致。` 未打包、未上传、未升版、未提交 Git。游戏内复验须完全退出后再安装并重启；只读档不够。请复验：带食物标签的韧棉能按额度一键上柜；不带食物标签的韧棉、一次点击拆够件数、满额取回后按钮可点、锁定出售与机器排除仍正常。
+
+## 2026-12-03 一键上货拆堆：一次点击件数与满额取回后按钮（候选）
+
+用户于 13:43 CST Asia/Shanghai 完全退出重启并验收了装进 `Mods\NextOpeningVisitors\` 的拆堆一键上货 DLL（418,304 字节，SHA-256 `a9473e837247621738b858b9fd9b625cb066b5124523b36331458e523dfe91b1`）。13:54 反馈两个实机问题：点一次一键上货只会拆一件上去；价格到顶后若从柜台收回物品，一键上货按钮一直灰色不可点。
+
+根因（对照活代码与 0.46D 官方 API，不是猜测）：
+
+1. 规划本身已是对应件数（`PlannedTakeCount(34, 65, 1, 200, 72) == 3`，规则测试已覆盖）。搬运路径把单次 `GraphUtils.TryAcceptAll(counter, item, planned)` 的 leftover==0 当成唯一成功条件，leftover>0 就撤回并可能提前结束本轮。官方 `GameItem.MaxNumAdd` 在库存与物品都没有 `maxSlotAmountItemFunc` 时默认每槽 1 件；后柜台 `EmporiumEntry.backInvinvElement` 只设置了 `slotPriorityFunc`。因此 `TryAcceptAll(..., 3)` 常常只放入 1 件并返回 leftover=2。撤回 `GetSplitItem` 新件若无法并回原堆，1 件会留在柜台，适配器因官方总计已变而 `return`，玩家看到点一次只上一件。
+2. 按钮 `SetInteractable` 原先只写在 `BuildBuying` 后缀。官方 `RefreshNow` 仅当 `BuildSignature` 变化时才 `Rebuild`；该签名含柜台物品哈希与 `GetNegociatedValue()`（不乘 `unitCount`），不含件数。从柜台取回物品后若 Rebuild 被跳过，满额时写入的灰色状态会一直留下。
+
+手册已先更新：`docs/features/one-click-stocking-and-profit.md`、`docs/technical/one-click-stocking-and-profit.md`。实现改为循环官方转入直到规划件数用尽，未超上限的部分转入保留；并在 `RefreshNow` 后缀重算共享按钮可点状态。本轮不升版，不改锁定出售文件。
+
+- 规则回归：`PASS: 4728 assertions`，含（a）34x65、额度 200 在官方每次只收 1 件时累计落实 3 件而不是 1 件；（b）满额后移走柜台物品、剩余额度与可上货品仍在时按钮可点状态重新为真，且不要求先官方 Rebuild。
+- 官方扫描：Error: `<none>`，Refused: `False`，MethodsScanned: `850`，Capabilities: `<none>`，HardFlags: `0`，Findings: `0`。
+- 构建 DLL：`Modding\\NextOpeningVisitors\\build\\NextOpeningVisitors.dll`，420,352 字节，SHA-256 `afa4f2e05e6bdf67f350009ded69a1c76ebd670e16330a6ca8e1fd03efd2eb1e`。构建时游戏正在运行（Probably Stolen.exe PID 27580），未覆盖安装 Mods（Mods 仍为 13:43 验收的 418,304 字节，`a9473e83…`）。游戏内复验须完全退出后再把该 DLL 装进 Mods 并重启；只读档不够。未打包、未上传、未升版、未提交 Git。
+
+## 2026-12-03 stack split stocking
+
+User request 13:27 CST Asia/Shanghai: one-click stocking should split stacked items to the needed quantity on the counter. Planner uses official unit GetNegociatedValue times take count; move uses GraphUtils.TryAcceptAll(counter, item, take) / GetSplitItem. No new toggle, no version bump. Lock-for-sale files were not edited (live hook is the standalone window, later than PlanLockRow). The 13:43 install was playtested at 13:54 and found the two regressions above; do not treat that hash as the current fix candidate.
+
+
 ## 2026-11-30 1.8.0 最终正式包
 
 用户明确要求打 `1.8.0` 正式包并自行更新 Steam。最终范围包含普通背包尺寸／页数升级、1ml 滴管精准计量与 µl 显示、一键上货组合与可调搜索上限、堆叠预算撤回修复、18 项独立开关及 36×36 夜猫子图标。中英双语完整工坊文本和更新说明 BBCode 已同步。

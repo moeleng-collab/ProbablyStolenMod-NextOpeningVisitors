@@ -16,6 +16,52 @@ internal static class OneClickStockingRulesTests
         TestToggleOffRules(assert);
         TestTabletLocalization(assert);
         TestMachineExclusions(assert);
+        TestEdibleFoodTagStocking(assert);
+        TestOfficialPostPlacementKeepFitting(assert);
+    }
+
+    private static void TestEdibleFoodTagStocking(System.Action<bool, string> assert)
+    {
+        string[] foodKotton = { "MATERIAL", "FILTER", "FOOD" };
+        string[] plainKotton = { "MATERIAL", "FILTER" };
+        string[] materialBuyer = { "MATERIAL" };
+        string[] empty = { };
+
+        assert(OneClickStockingRules.OfficialBuyerAcceptsItemTypes(
+                foodKotton, materialBuyer, empty),
+            "A MATERIAL buyer still accepts MATERIAL+FILTER+FOOD; the edible gene adds FOOD and does not replace MATERIAL");
+        assert(OneClickStockingRules.OfficialBuyerAcceptsItemTypes(
+                plainKotton, materialBuyer, empty),
+            "The same fabric without FOOD remains accepted by a MATERIAL buyer");
+        assert(!OneClickStockingRules.OfficialBuyerAcceptsItemTypes(
+                foodKotton, materialBuyer, new[] { "FOOD" }),
+            "Food must not be stocked to a customer who officially blacklists FOOD");
+        assert(!OneClickStockingRules.OfficialBuyerAcceptsItemTypes(
+                foodKotton, new[] { "WATER" }, empty),
+            "A customer who does not buy MATERIAL still refuses the fabric, even when it also has FOOD");
+
+        assert(OneClickStockingRules.UnitSaleForPlanning(65, 178, 65) == 65,
+            "A genuine official unit sale of 65 on a 178-stack is not unwrapped");
+        assert(OneClickStockingRules.UnitSaleForPlanning(11570, 178, 65) == 65,
+            "A tooltip stack total of 178x65=11570 is planned as the unit sale 65");
+        assert(OneClickStockingRules.UnitSaleForPlanning(12816, 178, 65) == 72,
+            "A marked-up stack total (72x178) is planned as the per-unit 72, not 12816");
+        assert(OneClickStockingRules.UnitSaleForPlanning(80, 10, 65) == 80,
+            "A genuine unit sale that happens to be a multiple of a small stack is not divided");
+        assert(OneClickStockingRules.PlannedTakeCount(178, 11570, 1, 171, 72) == 0,
+            "Planning with the stack total 11570 against a remainder of 171 would skip the stack (the pre-fix failure)");
+        assert(OneClickStockingRules.PlannedTakeCount(
+                178, OneClickStockingRules.UnitSaleForPlanning(11570, 178, 65), 1, 171, 72) >= 1,
+            "After unwrapping 11570, a 178 MATERIAL+FILTER+FOOD kotton-like stack is stockable when 171 remains");
+        assert(OneClickStockingRules.IsEdibleProduceStockableForMaterialBuyer(
+                foodKotton, 178, 11570, 65, 171, 1, 72),
+            "Edible kotton fabric must be stockable for a MATERIAL buyer when remaining budget covers the official unit sale");
+        assert(OneClickStockingRules.IsEdibleProduceStockableForMaterialBuyer(
+                foodKotton, 178, 65, 65, 171, 1, 72),
+            "The same stack is stockable when GetNegociatedValue already returns the genuine unit 65");
+        assert(!OneClickStockingRules.IsEdibleProduceStockableForMaterialBuyer(
+                foodKotton, 178, 65, 65, 64, 1, 72),
+            "If remaining budget cannot cover even one unit, the food-tagged stack is correctly skipped");
     }
 
     private static void TestIntentExclusions(System.Action<bool, string> assert)
@@ -61,6 +107,8 @@ internal static class OneClickStockingRulesTests
         assert(!OneClickStockingRules.IsPlacementAccepted(0, false, false) &&
             !OneClickStockingRules.IsPlacementAccepted(1, true, false),
             "Missing placement and partial leftovers are not treated as successful");
+        assert(OneClickStockingRules.IsPlacementAccepted(0, false, false, true),
+            "A split clone placed on a free counter slot is a successful placement");
         assert(OneClickStockingRules.StackTransferAmount(20, 35) == 15 &&
             OneClickStockingRules.StackTransferAmount(20, 20) == 0 &&
             OneClickStockingRules.StackTransferAmount(20, 10) == 0,
@@ -566,5 +614,132 @@ internal static class OneClickStockingRulesTests
             "The installed RAS water tank is excluded from stocking");
         assert(OneClickStockingRules.MayStockItemFromCurrentLocation(false),
             "A loose item in main inventory is not excluded by the machine rule");
+
+        assert(OneClickStockingRules.StackSale(65, 34) == 2210,
+            "A 34-stack of 65-credit units is planned at 2210, not as a single 65-credit object");
+        assert(OneClickStockingRules.StackSale(65, 0) == 0 &&
+            OneClickStockingRules.StackSale(0, 34) == 0,
+            "Zero units or a non-positive unit sale contribute nothing");
+        assert(OneClickStockingRules.MaxAffordableUnits(34, 65, 200) == 3,
+            "Remaining 200 credits buys 3 units at 65, not the whole 34-stack and not zero");
+        assert(OneClickStockingRules.MaxAffordableUnits(34, 65, 2210) == 34,
+            "When the remainder covers the whole stack, every unit is affordable");
+        assert(OneClickStockingRules.MaxAffordableUnits(34, 65, 64) == 0,
+            "A remainder smaller than one unit buys nothing");
+        assert(OneClickStockingRules.MaxAffordableUnits(34, 65, null) == 34,
+            "Without a value cap, the whole stack is affordable");
+        assert(OneClickStockingRules.PlannedTakeCount(34, 65, 1, 200, 72) == 3,
+            "Needed quantity is min(stack size, floor(remainder / unit sale)) when a cell remains");
+        assert(OneClickStockingRules.PlannedTakeCount(34, 65, 1, 2210, 72) == 34,
+            "The whole stack is taken when both value and space allow it");
+        assert(OneClickStockingRules.PlannedTakeCount(34, 65, 1, 200, 0) == 0,
+            "No units are planned when the stack needs a new cell and none remain");
+        assert(OneClickStockingRules.PlannedTakeCount(34, 65, 0, 200, 0) == 3,
+            "Merging into an existing counter stack uses no new cells and still respects the unit cap");
+
+        var fabric = new List<StockCandidate>
+        {
+            new StockCandidate("kotton_fabric", 1, 65, 1, 34),
+            new StockCandidate("ration", 2, 600, 1),
+        };
+        OneClickStockingRules.SortCandidates(fabric);
+        List<StockCandidate> split = OneClickStockingRules.SelectGreedy(fabric, 200, 72);
+        assert(split.Count == 1 && split[0].Identifier == "kotton_fabric" &&
+            split[0].TakeCount == 3 && OneClickStockingRules.TakenSale(split[0]) == 195,
+            "Greedy selection splits kotton_fabric to 3 units at 195 instead of skipping or taking 34");
+        List<StockCandidate> whole = OneClickStockingRules.SelectGreedy(
+            new List<StockCandidate> { new StockCandidate("kotton_fabric", 1, 65, 1, 5) },
+            400, 72);
+        assert(whole.Count == 1 && whole[0].TakeCount == 5 &&
+            OneClickStockingRules.TakenSale(whole[0]) == 325,
+            "A stack that fully fits the remainder is taken whole, without an extra split");
+        List<StockCandidate> exactStack = OneClickStockingRules.SelectGreedy(
+            new List<StockCandidate> { new StockCandidate("kotton_fabric", 1, 65, 1, 34) },
+            195, 72);
+        assert(exactStack.Count == 1 && exactStack[0].TakeCount == 3 &&
+            OneClickStockingRules.TakenSale(exactStack[0]) == 195,
+            "Exact search can fill the cap by taking 3 units from a 34-stack");
+        List<StockCandidate> tooSmall = OneClickStockingRules.SelectGreedy(
+            new List<StockCandidate> { new StockCandidate("kotton_fabric", 1, 65, 1, 34) },
+            64, 72);
+        assert(tooSmall.Count == 0,
+            "A remainder smaller than one unit leaves the stack in inventory");
+
+        assert(OneClickStockingRules.OfficialUnitsPlaced(3, 2) == 1 &&
+            OneClickStockingRules.OfficialUnitsPlaced(3, 0) == 3 &&
+            OneClickStockingRules.OfficialUnitsPlaced(3, 3) == 0,
+            "Official leftover is requested minus placed, not an all-or-nothing failure");
+        assert(OneClickStockingRules.ShouldKeepStockingTransfer(1, false) &&
+            !OneClickStockingRules.ShouldKeepStockingTransfer(1, true) &&
+            !OneClickStockingRules.ShouldKeepStockingTransfer(0, false),
+            "An under-budget partial official transfer is kept; over-budget or empty ones are not");
+        assert(OneClickStockingRules.RemainingTake(3, 1) == 2 &&
+            OneClickStockingRules.RemainingTake(3, 3) == 0,
+            "The same click continues until the planned take is filled");
+        assert(OneClickStockingRules.SimulatePlannedStockingMove(34, 65, 1, 200, 72, 1) == 3,
+            "One click of 34x65 against a 200 cap must land 3 units even when official accept transfers only 1 at a time");
+        assert(OneClickStockingRules.SimulatePlannedStockingMove(34, 65, 1, 200, 72, 3) == 3,
+            "The same 3 units land when official accept can transfer the full planned take in one call");
+        assert(OneClickStockingRules.SimulatePlannedStockingMove(34, 65, 1, 200, 72, 1) != 1,
+            "The playtest regression of landing only 1 unit per click is rejected");
+
+        assert(!OneClickStockingRules.StockButtonInteractable(false, false, false, false),
+            "The stock button is disabled at the cap when nothing more can be placed");
+        assert(OneClickStockingRules.StockButtonInteractable(false, false, false, true),
+            "The stock button is enabled when stocking can continue");
+        assert(!OneClickStockingRules.MustRebuildOfficialTabletToSyncStockButton(),
+            "Counter changes must resync the shared button on official sale-UI refresh, not only after Rebuild");
+        assert(OneClickStockingRules.StockButtonInteractableAfterCounterChange(70, true),
+            "After the cap, removing a counter item that leaves remainder, stock, and space re-enables the button");
+        assert(!OneClickStockingRules.StockButtonInteractableAfterCounterChange(0, true),
+            "If the official total is still at the cap after a removal, the button stays disabled");
+        assert(!OneClickStockingRules.StockButtonInteractableAfterCounterChange(70, false),
+            "If no eligible goods or free space remain after a removal, the button stays disabled");
+        assert(OneClickStockingRules.StockButtonInteractableAfterCounterChange(null, true),
+            "Without a value cap, a counter removal still leaves the button enabled when stock and space remain");
     }
+
+    private static void TestOfficialPostPlacementKeepFitting(System.Action<bool, string> assert)
+    {
+        const long budget = 316;
+        const long planningUnit = 61;
+        const long officialUnit = 76;
+
+        assert(!OneClickStockingRules.WouldExceedBudget(true, budget, 304),
+            "4x76=304 is at or below budget 316 and must be allowed");
+        assert(OneClickStockingRules.WouldExceedBudget(true, budget, 380),
+            "5x76=380 exceeds budget 316 and must not be allowed");
+
+        assert(OneClickStockingRules.PlannedTakeCount(8, planningUnit, 4, budget, 72) == 5,
+            "In-storage unit 61 plans 5 because 5x61=305 fits budget 316");
+        assert(OneClickStockingRules.OfficialUnitSaleFromDelta(0, 380, 5) == 76,
+            "Official unit sale learned from tablet delta 0->380 over 5 units is 76");
+
+        int kept = OneClickStockingRules.UnitsKeptUnderOfficialCap(5, officialUnit, 0, budget);
+        assert(kept == 4,
+            "A 5-unit step at official 76 under budget 316 must keep 4, not 0");
+        assert(OneClickStockingRules.OverflowUnitsToRevert(5, kept) == 1,
+            "The overflowing 1 unit is reverted; the whole 5-stack is not");
+        assert(kept != 0,
+            "Must not revert all 5 when 4 still fit");
+
+        assert(OneClickStockingRules.PreferredAcceptRequest(5) == 1,
+            "Accept requests prefer 1 unit so overflow reverts at most one unit");
+        assert(OneClickStockingRules.PreferredAcceptRequest(0) == 0,
+            "No accept is requested when nothing remains to take");
+        assert(OneClickStockingRules.TightenPlannedTake(5, 1, 7, officialUnit, 240) == 4,
+            "After learning official 76, remaining take shrinks so the fifth unit is not requested");
+        assert(OneClickStockingRules.EffectiveSaleForCap(76, 304) == 304,
+            "Accounted official-unit sale is used when the tablet total temporarily undercounts");
+
+        assert(OneClickStockingRules.SimulateStockingWithLearnedOfficialSale(
+                8, planningUnit, officialUnit, 4, budget, 72, 5) == 4,
+            "Planning 61 then official 76 on budget 316 keeps 4 even if the counter could accept 5 at once");
+        assert(OneClickStockingRules.SimulateStockingWithLearnedOfficialSale(
+                8, planningUnit, officialUnit, 4, budget, 72, 1) == 4,
+            "The same keep-4 result holds when official accepts 1 per call");
+        assert(OneClickStockingRules.UnitsKeptUnderOfficialCap(1, 400, 0, budget) == 0,
+            "A single unit that alone exceeds the cap is not kept");
+    }
+
 }
