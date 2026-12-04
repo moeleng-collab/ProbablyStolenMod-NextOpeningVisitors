@@ -2,7 +2,7 @@
 
 ## 2026-12-04 1.8.2 正式包（用户自行上传）
 
-版本判定：既有创意工坊项目 `3829299781` 此前已发布至 1.8.1，本版升为 **1.8.2**。范围见 [1.8.2 发布记录](v1.8.2.md) 与 [1.8.2 更新说明](../v1.8.2-update.md)。正式包已拆除临时打印机退还诊断日志。未上传 Workshop，未新建项目，清单 ID 仍为 `nextopeningvisitors`。
+版本判定：既有创意工坊项目 `3829299781` 此前已发布至 1.8.1，本版升为 **1.8.2**。范围见 [1.8.2 发布记录](v1.8.2.md) 与 [1.8.2 更新说明](../v1.8.2-update.md)。正式包已拆除临时打印机退还诊断日志。GitHub `main` 发布提交 `6be64f4b083703af724d15cddd943a43a6e686d4`。未上传 Workshop，未新建项目，清单 ID 仍为 `nextopeningvisitors`。
 
 - 规则回归：`PASS: 5189 assertions`。官方扫描：Error `<none>`，Refused `False`，MethodsScanned `1253`，Capabilities `<none>`，HardFlags `0`，Findings `0`。
 - 构建、发布与已安装 DLL：513,536 字节，SHA-256 `0a622eee191163628229240e3aa2bc19307317e6da75ee2aff337a534fe56642`。
