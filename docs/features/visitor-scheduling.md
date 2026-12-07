@@ -62,3 +62,19 @@
 - [ ] 多目标同时预约时稳定置顶，非目标相对顺序不变。
 - [ ] `wanted4` 与普通访客未被误改。
 - [ ] 保存、退出和重载后预约不重复，实际到访时机符合预期。
+
+
+## 第三方供货商兼容（2026-12-07）
+
+状态：**源码已实现**（本轮）。完整游戏内与 Fridge Overhaul 联调待用户验收。
+
+### 原因说明
+
+早期「优先到店」只认写死的原版四家供货商 + 奥丁 ID。电话「一键清除冷却」从更早版本起已按官方 `phoneClientType == Supplier` 与 `alias` **动态**识别第三方，但队列加速／置顶没有同一套发现逻辑，因此像 Fridge Overhaul 的 `fo_courier_beverage` / `fo_courier_beverage_free` 不会被加速或置顶。
+
+### 现行规则
+
+- 处理 `HandleFutureClientQueue` 时，从 `PlayerStore.PhoneClientDict` 收集所有 `PhoneClientType.Supplier` 联系人的非空 `alias`，并入本轮加速集合（再叠加原版内置 ID）。
+- 免费样例键：除原版 `*Free` 外，若存在已加速的付费 ID，则 `*_free`（及一般 `*Free`）映射到该付费 ID，用于去重。
+- 不要求第三方硬编码进本模组；只要走官方电话供货商模型并填写 `alias`（Fridge Overhaul 已这样做）即可。
+- 「电话冷却一键清除」本身已兼容此类供货商；若队列里仍有该供货商的未到访预约，清除会**跳过**该联系人（防重复到访），这是既有保护而非遗漏。

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 
 namespace NextOpeningVisitors
@@ -27,7 +28,7 @@ namespace NextOpeningVisitors
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.2");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.3");
         }
 
         public void OnDisable()
@@ -85,6 +86,7 @@ namespace NextOpeningVisitors
         {
             try
             {
+                VisitorRules.SetExtraExpeditedIds(CollectSupplierAppointmentAliases(__instance));
                 int duplicates = VisitorRules.RemoveDuplicateAppointments(
                     __instance.futurStoreClientIdQueue,
                     __instance.futurStoreClientDayQueue);
@@ -108,22 +110,66 @@ namespace NextOpeningVisitors
 
         private static void Postfix(PlayerStore __instance)
         {
-            if (!FeatureSettings.IsEnabled(ModFeature.VisitorPriority)) return;
             try
             {
-                StoreClientManager? manager = __instance.storeClientManager;
-                if (manager?.clientStack == null) return;
+                if (!FeatureSettings.IsEnabled(ModFeature.VisitorPriority)) return;
+                try
+                {
+                    // Re-apply extras in case another mod mutated phone contacts mid-queue.
+                    VisitorRules.SetExtraExpeditedIds(CollectSupplierAppointmentAliases(__instance));
+                    StoreClientManager? manager = __instance.storeClientManager;
+                    if (manager?.clientStack == null) return;
 
-                int prioritized = VisitorRules.Prioritize(
-                    manager.clientStack,
-                    client => client == null ? null : client.identifier);
-                if (prioritized > 0)
-                    NextOpeningVisitorsMod.Log?.Log($"Prioritized {prioritized} supplier/Odin visitor(s) at the front of the opening queue.");
+                    int prioritized = VisitorRules.Prioritize(
+                        manager.clientStack,
+                        client => client == null ? null : client.identifier);
+                    if (prioritized > 0)
+                        NextOpeningVisitorsMod.Log?.Log($"Prioritized {prioritized} supplier/Odin visitor(s) at the front of the opening queue.");
+                }
+                catch (Exception exception)
+                {
+                    NextOpeningVisitorsMod.Log?.Warning("Could not prioritize the opening queue; vanilla order will continue. " + exception.Message);
+                }
+            }
+            finally
+            {
+                VisitorRules.ClearExtraExpeditedIds();
+            }
+        }
+
+        /// <summary>
+        /// Official phone suppliers advertise their visit IDs in <c>alias</c>.
+        /// Third-party mods that use StorePhoneClient + Supplier + aliases
+        /// (e.g. beverage wholesaler couriers) are picked up here without a
+        /// hardcoded allowlist.
+        /// </summary>
+        private static List<string> CollectSupplierAppointmentAliases(PlayerStore store)
+        {
+            var aliases = new List<string>();
+            try
+            {
+                if (store?.PhoneClientDict == null) return aliases;
+                foreach (KeyValuePair<long, StorePhoneClient> pair in store.PhoneClientDict)
+                {
+                    StorePhoneClient? client = pair.Value;
+                    if (client == null) continue;
+                    if (client.phoneClientType != StorePhoneClient.PhoneClientType.Supplier)
+                        continue;
+                    if (client.alias == null) continue;
+                    foreach (string alias in client.alias)
+                    {
+                        if (!string.IsNullOrWhiteSpace(alias))
+                            aliases.Add(alias);
+                    }
+                }
             }
             catch (Exception exception)
             {
-                NextOpeningVisitorsMod.Log?.Warning("Could not prioritize the opening queue; vanilla order will continue. " + exception.Message);
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not read supplier phone aliases for visit priority; built-in IDs still apply. " +
+                    exception.Message);
             }
+            return aliases;
         }
     }
 }

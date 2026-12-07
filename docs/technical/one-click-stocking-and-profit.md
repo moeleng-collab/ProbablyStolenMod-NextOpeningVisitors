@@ -270,3 +270,37 @@ LiquidContainerItemCost(hasPurchasePrice, paid, emptyBase, filledBase, isEmpty)
 ## 10. 计划与实现的对账
 
 本文和设计文档在编码完成后必须改回「已实现」或保留仍未落地的「计划」标记，并更新 `docs/behavior-spec.md` 导航、`docs/features/feature-settings.md`（14→16）、`docs/README.md` 功能手册索引、架构/测试导航与 `docs/validation/current.md`。不得把未执行的游戏内验收写成通过。
+
+
+## 多样性需求：一键上货去重（2026-12-07）
+
+状态：**源码已实现**。纯规则在 `OneClickStockingRules`；读客户标志与柜台/追踪名单在 `OneClickStockingAdapter`。无新 `ModFeature` / `ModConfig` 键。
+
+### 原版对照
+
+见功能手册同日章节。实现不得发明第二套「种类」定义：键必须是 `GameItem.identifier`。
+
+### 规则 API（纯，可单测）
+
+| 成员 | 作用 |
+| --- | --- |
+| `ShouldEnforceVarietyUniqueness(bool isRequireVariety)` | 仅多样性顾客为 true |
+| `IsBlockedVarietyIdentity(string? identifier, ISet<string>? blocked)` | ID 是否已禁止 |
+| `ApplyVarietyUniqueness(sortedCandidates, blocked, enforce)` | 排序后的候选上去重：跳过 blocked，每个 ID 只留第一次出现，并把留下的 ID 加入本地 blocked 副本 |
+| `MayStockVarietyCandidate` / `RememberVarietyIdentity` | 搬货安全网 |
+
+非多样性或 `enforce == false` 时，`ApplyVarietyUniqueness` 原样返回候选，选择结果与改前一致。
+
+### 适配器流程
+
+1. `CollectCandidates` 仍用官方 `IsClientBuyingThisItem`（会排除已在 `varietyTrackingList` 中的 ID）。
+2. `BuildVarietyBlockedIdentities(client)`：复制 `varietyTrackingList`，并加入后柜台已拥有物品的 `identifier`。
+3. 候选 `Sort` 之后、`SelectGreedy` / 回退用的 `allCandidates` 赋值之前：若需强制唯一，对 `StockableItem` 列表应用与规则相同的按 ID 去重（按当前排序保留第一条）。
+4. `CanStockMore`：在试算 `PlannedTakeCount` 前，跳过 blocked 中的 ID；试算成功视为还可上。
+5. `TryMoveCandidates`：成功接受前若 ID 已被 blocked 或本轮已记入则跳过；成功摆放后 `RememberVarietyIdentity`。
+
+### 非目标
+
+- 不改官方出售、议价、`TrackItemVariety` 时机。
+- 不按纯度/品级/显示名拆成不同种类。
+- 不新增齿轮开关。

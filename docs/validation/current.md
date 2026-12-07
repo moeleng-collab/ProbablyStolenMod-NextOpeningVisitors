@@ -1,5 +1,22 @@
 # 当前验证记录
 
+## 2026-12-07 恢复配给站夜间前往（1.8.3 正式包之后的本地构建，已安装）
+
+版本仍为 **1.8.3**（未再升版）。新增齿轮开关「恢复配给站夜间前往」／`ModFeature.CommissaryNightAccess`（默认开）：上层区通过 `IsBannedCommissary` 隐藏官方配给站（Id `commissary`）时，在未选真实 `banned_commissary` 特性且已介绍邮票或夜间外出的情况下，把官方配给站重新显示在夜间目的地列表；关闭开关则完全按上层区隐藏。不修改上层区／天赋商店 DLL，不伪造第二处配给站。未打包、未上传 Workshop。
+
+- 规则回归：`PASS: 5301 assertions`。官方扫描：Error `<none>`，Refused `False`，MethodsScanned `1290`，Capabilities `<none>`，HardFlags `0`，Findings `0`。
+- 构建并安装 DLL：`build/NextOpeningVisitors.dll` 与 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll` 均为 527,360 字节，SHA-256 `f89f2e290c9a4b1e4646f22c59e44979773cbc9e5f25e0d63f318a6c9c00079e`。清单 ID 仍为 `nextopeningvisitors`。
+- 游戏内验收未执行：须完全重启后，在上层区存档中确认夜间列表出现配给站、其它上层区地点保留，到达后天赋商店按 PerkShop 自身逻辑出现。
+
+## 2026-12-07 1.8.3 正式包（用户自行上传）
+
+版本判定：既有创意工坊项目 `3829299781` 此前已发布至 1.8.2，本版升为 **1.8.3**。范围见 [1.8.3 更新说明](../v1.8.3-update.md)。未上传 Workshop，未新建项目，清单 ID 仍为 `nextopeningvisitors`。不含淫魔行商冷却兼容。
+
+- 相对 1.8.2：一键上货对官方多样性顾客按目录 `identifier` 去重；双击上锁物资箱自动开锁（新齿轮开关，默认开）；优先到店改为动态发现电话簿官方 Supplier 的 `alias`。
+- 规则回归：`PASS: 5263 assertions`。官方扫描：Error `<none>`，Refused `False`，MethodsScanned `1287`，Capabilities `<none>`，HardFlags `0`，Findings `0`。
+- 发布 DLL：525,312 字节，SHA-256 `44b46549057ace1b6fa20761e473027210b4f048a630cf06d1e63b1be254f3e6`。ZIP：`release/NextOpeningVisitors-1.8.3.zip`（目录已 gitignore），209,214 字节，SHA-256 `d0d117996ea2c39f61eac2605857d2aa7d75754e08ada3e8ef747ce5387a34b6`。
+- 游戏当时未在运行，已覆盖安装本地 `Mods/NextOpeningVisitors/`。完整游戏内验收待用户进行。
+
 ## 2026-12-04 1.8.2 正式包（用户自行上传）
 
 版本判定：既有创意工坊项目 `3829299781` 此前已发布至 1.8.1，本版升为 **1.8.2**。范围见 [1.8.2 发布记录](v1.8.2.md) 与 [1.8.2 更新说明](../v1.8.2-update.md)。正式包已拆除临时打印机退还诊断日志。GitHub `main` 发布提交 `6be64f4b083703af724d15cddd943a43a6e686d4`。未上传 Workshop，未新建项目，清单 ID 仍为 `nextopeningvisitors`。

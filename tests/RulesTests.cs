@@ -37,6 +37,7 @@ internal static class RulesTests
         SelectiveAdsorbentRulesTests.Run(Assert);
         PitcherFilterSwapRulesTests.Run(Assert);
         LargeChemJarRulesTests.Run(Assert);
+        LockedCrateAutoUnlockRulesTests.Run(Assert);
         OneClickStockingRulesTests.Run(Assert);
         LockForSaleRulesTests.Run(Assert);
         TestAssistantLocalization();
@@ -95,6 +96,28 @@ internal static class RulesTests
         foreach (string id in ids) Assert(VisitorRules.IsExpedited(id), $"target: {id}");
         Assert(!VisitorRules.IsExpedited("wanted4"), "story variant is not Odin's phone order");
         Assert(!VisitorRules.IsExpedited(null), "null is ignored");
+
+        VisitorRules.SetExtraExpeditedIds(new[] { "fo_courier_beverage", "fo_courier_beverage_free" });
+        try
+        {
+            Assert(VisitorRules.IsExpedited("fo_courier_beverage"), "Supplier alias from another mod is expedited");
+            Assert(VisitorRules.IsExpedited("fo_courier_beverage_free"), "Free-sample alias from another mod is expedited");
+            Assert(VisitorRules.GetAppointmentKey("fo_courier_beverage_free") == "fo_courier_beverage",
+                "Mod free-sample IDs ending in _free map to the paid courier id");
+            var modIds = new List<string> { "ordinary", "fo_courier_beverage", "fo_courier_beverage_free" };
+            var modDays = new List<int> { 3, 4, 2 };
+            Assert(VisitorRules.RemoveDuplicateAppointments(modIds, modDays) == 1,
+                "Paid and free beverage courier appointments collapse");
+            Assert(modIds.Count == 2 && modIds.Contains("fo_courier_beverage") && !modIds.Contains("fo_courier_beverage_free"),
+                "Free beverage courier duplicate removed");
+            Assert(VisitorRules.NormalizeDelays(modIds, modDays) >= 1,
+                "Third-party supplier delay normalizes to next opening");
+        }
+        finally
+        {
+            VisitorRules.ClearExtraExpeditedIds();
+        }
+        Assert(!VisitorRules.IsExpedited("fo_courier_beverage"), "Extra expedited IDs do not leak after clear");
     }
 
     private static void TestUnrelatedVisitorsUntouched()
@@ -791,7 +814,7 @@ internal static class RulesTests
 
     private static void TestFeatureSettingsState()
     {
-        Assert(FeatureCatalog.All.Length == 22, "Every optional mod feature has an independent setting");
+        Assert(FeatureCatalog.All.Length == 24, "Every optional mod feature has an independent setting");
         Assert((int)ModFeature.AmmoManufacturing == 15 && AmmoManufacturingRules.FeatureId == 15,
             "Ammo manufacturing uses the unused feature id 15");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AmmoManufacturing) >= 0,
@@ -814,6 +837,12 @@ internal static class RulesTests
         Assert((int)ModFeature.LargeChemJars == 23 &&
             Array.IndexOf(FeatureCatalog.All, ModFeature.LargeChemJars) >= 0,
             "Large jars of dream dust and caffeine tablets use feature id 23 and have an independent toggle");
+        Assert((int)ModFeature.LockedCrateAutoUnlock == 24 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.LockedCrateAutoUnlock) >= 0,
+            "Locked crate auto-unlock uses feature id 24 and has an independent toggle");
+        Assert((int)ModFeature.CommissaryNightAccess == 25 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.CommissaryNightAccess) >= 0,
+            "Commissary night access uses feature id 25 and has an independent toggle");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AppointmentDeduplication) < 0,
             "Appointment deduplication is always enabled instead of optional");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.PhoneDialogueText) < 0,
@@ -851,7 +880,9 @@ internal static class RulesTests
             ModFeature.PrinterChipConfig,
             ModFeature.SelectiveContaminantAdsorbent,
             ModFeature.PitcherFilterSwap,
-            ModFeature.LargeChemJars
+            ModFeature.LargeChemJars,
+            ModFeature.LockedCrateAutoUnlock,
+            ModFeature.CommissaryNightAccess
         };
         foreach (string locale in locales)
         {
@@ -967,8 +998,8 @@ internal static class RulesTests
         foreach (ModFeature feature in FeatureCatalog.All) allDisabled &= !state.IsEnabled(feature);
         Assert(allDisabled && !state.IsEnabled(ModFeature.AmmoManufacturing),
             "Disable-all updates every feature, including ammo manufacturing");
-        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23",
-            "Disable-all serializes every toggleable feature id, including 16 through 23");
+        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25",
+            "Disable-all serializes every toggleable feature id, including 16 through 25");
         Assert(FeatureSettingsState.TryDeserialize(state.Serialize(), out restored), "Disable-all serializes");
         bool restoredDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) restoredDisabled &= !restored.IsEnabled(feature);

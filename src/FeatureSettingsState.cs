@@ -29,7 +29,9 @@ namespace NextOpeningVisitors
         PrinterChipConfig = 20,
         SelectiveContaminantAdsorbent = 21,
         PitcherFilterSwap = 22,
-        LargeChemJars = 23
+        LargeChemJars = 23,
+        LockedCrateAutoUnlock = 24,
+        CommissaryNightAccess = 25
     }
 
     internal static class FeatureCatalog
@@ -57,7 +59,9 @@ namespace NextOpeningVisitors
             ModFeature.PrinterChipConfig,
             ModFeature.SelectiveContaminantAdsorbent,
             ModFeature.PitcherFilterSwap,
-            ModFeature.LargeChemJars
+            ModFeature.LargeChemJars,
+            ModFeature.LockedCrateAutoUnlock,
+            ModFeature.CommissaryNightAccess
         };
 
         internal static string Label(ModFeature feature, string localeCode)

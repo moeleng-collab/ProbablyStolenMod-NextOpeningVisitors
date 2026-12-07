@@ -17,7 +17,8 @@ namespace NextOpeningVisitors
             {
                 ModFeature.VisitorPriority,
                 ModFeature.PhoneCooldownReset,
-                ModFeature.AutomaticEvidenceCleanup
+                ModFeature.AutomaticEvidenceCleanup,
+                ModFeature.CommissaryNightAccess
             }),
             ("ui.groupForecasts", new[]
             {
@@ -43,7 +44,8 @@ namespace NextOpeningVisitors
                 ModFeature.PrinterChipConfig,
                 ModFeature.SelectiveContaminantAdsorbent,
                 ModFeature.PitcherFilterSwap,
-                ModFeature.LargeChemJars
+                ModFeature.LargeChemJars,
+                ModFeature.LockedCrateAutoUnlock
             }),
             ("ui.groupTrade", new[]
             {

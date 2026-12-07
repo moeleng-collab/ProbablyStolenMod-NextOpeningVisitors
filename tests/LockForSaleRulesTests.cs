@@ -63,8 +63,8 @@ internal static class LockForSaleRulesTests
             "Unknown locales fall back to English for the lock label");
         assert(TradeTabletLocalization.UnlockStocking("unknown-locale") == TradeTabletLocalization.UnlockStocking("en"),
             "Unknown locales fall back to English for the unlock label");
-        assert(FeatureCatalog.All.Length == 22,
-            "Lock-for-sale does not add a FeatureCatalog toggle beyond the twenty-two feature toggles");
+        assert(FeatureCatalog.All.Length == 24,
+            "Lock-for-sale does not add a FeatureCatalog toggle beyond the twenty-three feature toggles");
 
         assert(LockForSaleHookRules.MustKeepOfficialGrid,
             "The hook must not replace or destroy the official context grid");

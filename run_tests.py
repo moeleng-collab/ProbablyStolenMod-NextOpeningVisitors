@@ -51,6 +51,8 @@ args.extend([
     str(project / "src" / "SelectiveAdsorbentLocalization.cs"),
     str(project / "src" / "PitcherFilterSwapRules.cs"),
     str(project / "src" / "jars" / "LargeChemJarRules.cs"),
+    str(project / "src" / "LockedCrateAutoUnlockRules.cs"),
+    str(project / "src" / "CommissaryNightAccessRules.cs"),
     str(project / "src" / "jars" / "LargeChemJarLocalization.cs"),
     str(tests / "AmmoItemRulesTests.cs"),
     str(tests / "OneClickStockingRulesTests.cs"),
@@ -62,6 +64,8 @@ args.extend([
     str(tests / "SelectiveAdsorbentRulesTests.cs"),
     str(tests / "PitcherFilterSwapRulesTests.cs"),
     str(tests / "LargeChemJarRulesTests.cs"),
+    str(tests / "LockedCrateAutoUnlockRulesTests.cs"),
+    str(tests / "CommissaryNightAccessRulesTests.cs"),
     str(tests / "RulesTests.cs"),
 ])
 subprocess.run(args, check=True, cwd=root)

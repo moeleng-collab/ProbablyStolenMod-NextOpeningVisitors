@@ -289,6 +289,41 @@ internal static class OneClickStockingRulesTests
         assert(bounded.Count > 0 && bounded.Count <= 72,
             "A large candidate inventory falls back within the bounded search budget");
 
+        assert(OneClickStockingRules.ShouldEnforceVarietyUniqueness(true), "Variety buyers enforce uniqueness");
+        assert(!OneClickStockingRules.ShouldEnforceVarietyUniqueness(false), "Ordinary buyers do not enforce uniqueness");
+
+        var varietyPool = new List<StockCandidate>
+        {
+            new StockCandidate("water_bottle", 1, 100, 4, 2),
+            new StockCandidate("water_bottle", 2, 90, 4, 3),
+            new StockCandidate("snack_bar", 3, 80, 2, 1),
+            new StockCandidate("water_bottle", 4, 70, 4, 1),
+            new StockCandidate("candy", 5, 60, 1, 5),
+        };
+        var blocked = new HashSet<string> { "candy" };
+        List<StockCandidate> unique = OneClickStockingRules.ApplyVarietyUniqueness(varietyPool, blocked, enforce: true);
+        assert(unique.Count == 2, "Variety uniqueness keeps one water_bottle and snack_bar, drops blocked candy and duplicate water");
+        assert(unique[0].Identifier == "water_bottle" && unique[0].StableId == 1, "First sorted water_bottle is kept");
+        assert(unique[1].Identifier == "snack_bar", "Different identifier remains");
+        assert(!unique.Exists(c => c.Identifier == "candy"), "Blocked identity is omitted");
+        assert(OneClickStockingRules.ApplyVarietyUniqueness(varietyPool, blocked, enforce: false).Count == varietyPool.Count,
+            "Without enforce, the candidate list is unchanged in length");
+
+        List<StockCandidate> greedyVariety = OneClickStockingRules.SelectGreedy(
+            OneClickStockingRules.ApplyVarietyUniqueness(varietyPool, new HashSet<string>(), true),
+            1000, 72);
+        var greedyIds = new HashSet<string>();
+        foreach (StockCandidate c in greedyVariety)
+            assert(greedyIds.Add(c.Identifier), "Greedy selection over uniqueness-filtered candidates never repeats an identifier");
+        assert(OneClickStockingRules.MayStockVarietyCandidate(true, "candy", blocked) == false,
+            "Blocked identity cannot be stocked under variety rules");
+        assert(OneClickStockingRules.MayStockVarietyCandidate(true, "juice", blocked),
+            "Unrelated identity remains stockable");
+        var remember = new HashSet<string>();
+        OneClickStockingRules.RememberVarietyIdentity(remember, "juice");
+        assert(remember.Contains("juice"), "Successful placement remembers the directory identity");
+
+
         assert(OneClickStockingRules.IsInsideToolbox(new[] { false, true }),
             "An item under a toolbox slot is excluded");
         assert(!OneClickStockingRules.IsInsideToolbox(null) &&

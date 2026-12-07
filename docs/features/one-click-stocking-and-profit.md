@@ -84,6 +84,7 @@
 - **明确排除官方机器**（2026-11-27 16:56 / 16:57 / 16:58 锁定）。实机：收购客人买水时，一键上货把「循环水养殖系统」里已安装的「循环水养殖系统水箱」（`ras_water_tank`，官方 12000 ml，标签 `RAS_WATER_TANK_TAG`）拽到了后柜台。根因是收集会从主库存递归进入任何带 `contentWindow` 的物品，而官方机器（`MachineryHelper.InitMachinery` 写入类型 `MACHINE` 与标签 `machinery`，窗口子件为 `MachineryPanelRow`）也有内容窗。官方该水箱槽的 `mayInventoryRemoveItemFunc` 为 false（不允许手拆），但上货走 `TryAcceptAll` 仍能把它挪走。修正：遇到机器宿主则**不再向其内部递归**；父级链上有机器的物品（已安装水箱、鱼、滤芯、饲料机、电池、屠宰槽、加工中的输入输出等）不得作为候选。不得把机器库存加进来源。若顾客要买的是整台机器本身，可以把整机作为一件上柜（不拆内部件）。2026-11-28 补充：`STORAGE` 类型官方储物箱不属于机器，扩建后即使窗口变为 `MachineryPanelRow` 也必须递归其中物品；不能仅凭窗口类型把日用品整箱跳过。
 - 每个候选是否被 `IsItemOwned` 且 `IsClientBuyingThisItem(item)`（与官方可出售判定同一重载）接受。
 - 品种顾客：若 `isRequireVariety && IsItemInVarietyList(item)`，官方会拒绝，不选入。
+- **多样性去重（2026-12-07）**：有 `isRequireVariety` 时，一键上货在官方拒绝「已售出 ID」之外，还保证本轮候选与后柜台已有已拥有物品之间，每个 `identifier` 最多上一件（堆叠可多件）。详见文末专节。
 
 ### 合适商品（锁定）
 
@@ -315,3 +316,42 @@ Cost       = 空瓶实付 + waterBase
 ## 开关与文档流程（本需求起成为常态）
 
 之后每个新功能需求都先写设计文档与技术手册并保存到本仓库，再按手册开发；每个新功能都要有自己的齿轮开关。本条同时写入[文档总索引](../README.md)，不回写已发布的 1.7.3 历史说明。
+
+
+## 多样性需求顾客：不上一键重复物品（2026-12-07）
+
+状态：**源码已实现**（本轮优化，无新齿轮开关）。完整游戏内验收待用户重启并试玩。
+
+### 原版机制（0.46D，已核对）
+
+| 事实 | 证据 |
+| --- | --- |
+| 多样性标签由 `StoreClient.SetVariety()` 打开，`isRequireVariety = true`，平板显示 `ui_nego_tag_variety` | `analysis/v046d/Assembly-CSharp/StoreClient.cs`、`NegociationUIManager.cs` |
+| 「重复」按物品目录 ID：`gameItem.identifier` 字符串相等，与 `uniqueId`、纯度/品级、堆叠件数无关 | `IsItemInVarietyList` 对 `varietyTrackingList` 做 `Equals(gameItem.identifier)` |
+| 售出时才记入名单：`PlayerStore.SellItem` 在 `isRequireVariety` 时调用 `TrackItemVariety` | `PlayerStore.cs` |
+| `IsClientRefusingItem` / `IsClientBuyingThisItem` 会拒绝**已经在** `varietyTrackingList` 里的 ID；尚未售出、仅摆在后柜台上的同 ID 第二件，官方购买判定仍可能通过 | `StoreClient.IsClientRefusingItem` |
+| 一次「全部出售」时 `SellMultiple` 逐件 `CanSellThisItem` → `SellItem`；第一件售出后同 ID 第二件会因名单更新而失败 | `NegociationUIManager.SellMultiple` |
+| 把已售出过的同 ID 再摆上柜台会触发「已经买过」对话，但不在摆放瞬间写入名单 | `PlayerStore.PlacedItemForSelling` |
+
+因此：一键上货若给多样性顾客摆上多件相同 `identifier`，官方出售只会吃掉第一件（或先前已售过的 ID 会直接拒绝），其余白占柜台，也违背「多样性」标签含义。
+
+### 本功能行为（挂在现有「一键上货」开关下）
+
+- **不新增**模组管理齿轮开关；关闭「一键上货」后，本优化与一键上货一并消失，原版不变。与「锁定出售」同属上货附加。
+- 仅当当前购买客户 `isRequireVariety == true` 时生效。无该标签的顾客：选择、拆分、预算上限、灰态逻辑与改前完全一致。
+- 重复判定键：官方目录 ID `GameItem.identifier`。不同纯度/品级只要 `identifier` 相同，视为重复；同一堆叠拆出的多件数量仍是**一件**候选（一个 `GameItem`），允许按预算拆件数。
+- 禁止再上的 ID 集合（本轮点击开始时）：
+  1. `storeClient.varietyTrackingList`（本访已售出记入的 ID）；
+  2. 后柜台上所有**已拥有**物品的 `identifier`（无论当前是否可售，避免柜上已有同 ID 再补一件）。
+- 候选列表排序后、进入精确组合 / 大格贪心之前：对多样性顾客按排序保留每个 `identifier` 的**第一个**候选，丢弃同 ID 后续候选；已在禁止集合中的 ID 全部丢弃。
+- 实际搬上柜台时再做一次安全网：若该 ID 已在禁止集合或本轮已成功摆放过，跳过；成功摆放后把该 ID 记入本轮集合。
+- 若唯一可用种类不足以吃满预算或空位：只上不重复的种类，**不**用重复件凑满。按钮灰态与 `CanStockMore` 同步考虑上述唯一性；无新的唯一候选可上时按钮不可点。
+- 预算上限、柜台空位、机器排除、锁定出售、堆叠拆分、精确搜索回退等既有规则不变。
+
+### 验收要点
+
+1. 多样性标签顾客：一键上货后柜上任意 `identifier` 至多一件（堆叠件数可以大于 1）。
+2. 柜上已有某 ID 时，再点一键上货不会再补同 ID。
+3. 本访已卖过某 ID 后，一键上货不会再上该 ID。
+4. 无多样性标签顾客：行为与优化前一致，仍可上多件同 ID。
+5. 关闭「一键上货」后按钮与本逻辑均不出现。

@@ -71,10 +71,19 @@ namespace NextOpeningVisitors
 
             var onCounter = new HashSet<GameItem>(BackCounterItems());
             int freeCells = CountFreeCells(counter);
+            bool enforceVariety = OneClickStockingRules.ShouldEnforceVarietyUniqueness(
+                ClientRequiresVariety(client));
+            HashSet<string> varietyBlocked = enforceVariety
+                ? BuildVarietyBlockedIdentities(client)
+                : new HashSet<string>(StringComparer.Ordinal);
             foreach (StockableItem candidate in CollectCandidates(client, onCounter))
             {
                 GameItem item = candidate.Item;
                 if (item == null) continue;
+                string identity = candidate.Key.Identifier ?? (item.identifier ?? "");
+                if (!OneClickStockingRules.MayStockVarietyCandidate(
+                        enforceVariety, identity, varietyBlocked))
+                    continue;
                 SlotMarker? slot = counter.TryFindOneValidInventorySlot(item);
                 if (slot == null) continue;
                 int cells = slot.targetItem != null ? 0 : candidate.Key.Cells;
@@ -222,6 +231,13 @@ namespace NextOpeningVisitors
             var onCounter = new HashSet<GameItem>(BackCounterItems());
             List<StockableItem> candidates = CollectCandidates(client, onCounter);
             candidates.Sort((a, b) => OneClickStockingRules.CompareCandidates(a.Key, b.Key));
+            bool enforceVariety = OneClickStockingRules.ShouldEnforceVarietyUniqueness(
+                ClientRequiresVariety(client));
+            HashSet<string> varietyBlocked = enforceVariety
+                ? BuildVarietyBlockedIdentities(client)
+                : new HashSet<string>(StringComparer.Ordinal);
+            candidates = ApplyVarietyUniquenessToStockables(
+                candidates, varietyBlocked, enforceVariety);
             List<StockableItem> allCandidates = candidates;
 
             long currentSale = OfficialSaleTotal(client);
@@ -252,13 +268,15 @@ namespace NextOpeningVisitors
 
             long accountedAdded = 0L;
             bool placementFailed = TryMoveCandidates(
-                candidates, counter, client, onCounter, remainingBudget, ref accountedAdded);
+                candidates, counter, client, onCounter, remainingBudget, ref accountedAdded,
+                enforceVariety, varietyBlocked);
             bool exactTargetMissed = remainingBudget.HasValue &&
                 accountedAdded < remainingBudget.Value;
             if (placementFailed || exactTargetMissed)
             {
                 TryMoveCandidates(
-                    allCandidates, counter, client, onCounter, remainingBudget, ref accountedAdded);
+                    allCandidates, counter, client, onCounter, remainingBudget, ref accountedAdded,
+                    enforceVariety, varietyBlocked);
             }
         }
 
@@ -268,13 +286,18 @@ namespace NextOpeningVisitors
             StoreClient client,
             HashSet<GameItem> onCounter,
             long? remainingBudget,
-            ref long accountedAdded)
+            ref long accountedAdded,
+            bool enforceVariety,
+            HashSet<string> varietyBlocked)
         {
             bool placementFailed = false;
             foreach (StockableItem candidate in candidates)
             {
                 GameItem item = candidate.Item;
                 if (item == null || onCounter.Contains(item)) continue;
+                string identity = candidate.Key.Identifier ?? (item.identifier ?? "");
+                if (!OneClickStockingRules.MayStockVarietyCandidate(enforceVariety, identity, varietyBlocked))
+                    continue;
 
                 int unitCount = item.unitCount < 1 ? 1 : item.unitCount;
                 long unitSale = candidate.EstimatedSale;
@@ -443,6 +466,7 @@ namespace NextOpeningVisitors
                             if (keptSale < 0) keptSale = 0;
                             accountedAdded += keptSale;
                             alreadyPlaced += kept;
+                            OneClickStockingRules.RememberVarietyIdentity(varietyBlocked, identity);
                         }
                         else
                         {
@@ -468,6 +492,7 @@ namespace NextOpeningVisitors
                     if (addedSale < 0) addedSale = 0;
                     accountedAdded += addedSale;
                     alreadyPlaced += placed;
+                    OneClickStockingRules.RememberVarietyIdentity(varietyBlocked, identity);
                     // A partial split leaves the remainder on the source item in its
                     // original inventory; only consume the source when it actually
                     // left, so a later pass can still take more remaining units if
@@ -862,6 +887,63 @@ namespace NextOpeningVisitors
             foreach (GameItem item in items)
                 total += (int)item.GetNegociatedValue();
             return total;
+        }
+
+
+        private static bool ClientRequiresVariety(StoreClient? client)
+        {
+            return client != null && client.isRequireVariety;
+        }
+
+        private static HashSet<string> BuildVarietyBlockedIdentities(StoreClient client)
+        {
+            var blocked = new HashSet<string>(StringComparer.Ordinal);
+            if (client.varietyTrackingList != null)
+            {
+                foreach (string id in client.varietyTrackingList)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        blocked.Add(id);
+                }
+            }
+            foreach (GameItem item in BackCounterItems())
+            {
+                if (item == null || !GeneralHelper.IsItemOwned(item))
+                    continue;
+                string id = item.identifier ?? "";
+                if (!string.IsNullOrEmpty(id))
+                    blocked.Add(id);
+            }
+            return blocked;
+        }
+
+        private static List<StockableItem> ApplyVarietyUniquenessToStockables(
+            List<StockableItem> sortedCandidates,
+            HashSet<string> blockedIdentities,
+            bool enforce)
+        {
+            if (sortedCandidates == null || sortedCandidates.Count == 0)
+                return new List<StockableItem>();
+            if (!enforce)
+                return new List<StockableItem>(sortedCandidates);
+
+            var localBlocked = new HashSet<string>(blockedIdentities, StringComparer.Ordinal);
+            var result = new List<StockableItem>(sortedCandidates.Count);
+            for (int i = 0; i < sortedCandidates.Count; i++)
+            {
+                StockableItem candidate = sortedCandidates[i];
+                string id = candidate.Key.Identifier ?? "";
+                if (string.IsNullOrEmpty(id))
+                {
+                    result.Add(candidate);
+                    continue;
+                }
+                if (localBlocked.Contains(id))
+                    continue;
+                localBlocked.Add(id);
+                result.Add(candidate);
+            }
+            return result;
         }
 
         private static List<GameItem> BackCounterItems()

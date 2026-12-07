@@ -1,6 +1,6 @@
 # NextOpeningVisitors 文档总索引
 
-- 当前清单版本：`1.8.0`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
+- 当前清单版本：`1.8.3`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
 - 目标游戏：《Probably Stolen》`0.46D`
 - 文档结构：按功能拆分当前事实，集中记录验证状态，保留历史版本快照
 
@@ -38,6 +38,7 @@
 | 3D 打印机芯片配置 | [功能手册](features/3d-printer-chip-config.md)、[技术手册](technical/3d-printer-chip-config.md) | src/printer/ |
 | 污染物精准吸附与水壶滤芯直接替换 | [功能手册](features/selective-contaminant-adsorbent.md)、[技术手册](technical/selective-contaminant-adsorbent.md) | SelectiveAdsorbent*、PitcherFilterSwap* |
 | 大罐梦尘与咖啡因含片 | [功能手册](features/large-dream-dust-and-caffeine-jars.md)、[技术说明](technical/large-dream-dust-and-caffeine-jars.md) | src/jars/ |
+| 双击己方上锁物资箱自动耗卡开锁 | [功能手册](features/locked-crate-auto-unlock.md)、[技术手册](technical/locked-crate-auto-unlock.md) | `LockedCrateAutoUnlockRules.cs`、`LockedCrateAutoUnlockAdapter.cs` |
 
 每份功能手册只记录该功能需要的内容，章节可按功能裁剪，不机械保留空模板。自动化结果的全局数字统一放在当前验证记录中，功能手册只列覆盖范围和本功能游戏内验收项。
 

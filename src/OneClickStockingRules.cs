@@ -659,6 +659,73 @@ namespace NextOpeningVisitors
         }
 
         /// <summary>
+
+        // Official variety buyers track sold directory ids in varietyTrackingList
+        // (StoreClient.IsItemInVarietyList / PlayerStore.SellItem → TrackItemVariety).
+        // One-click stocking must not place a second GameItem with the same identifier
+        // for those buyers, including ids already on the back counter this deal.
+        internal static bool ShouldEnforceVarietyUniqueness(bool isRequireVariety)
+        {
+            return isRequireVariety;
+        }
+
+        internal static bool IsBlockedVarietyIdentity(string? identifier, ISet<string>? blockedIdentities)
+        {
+            if (blockedIdentities == null || blockedIdentities.Count == 0)
+                return false;
+            if (identifier == null)
+                return false;
+            return blockedIdentities.Contains(identifier);
+        }
+
+        internal static bool MayStockVarietyCandidate(
+            bool enforce,
+            string? identifier,
+            ISet<string>? blockedOrAlreadySelected)
+        {
+            if (!enforce)
+                return true;
+            return !IsBlockedVarietyIdentity(identifier, blockedOrAlreadySelected);
+        }
+
+        internal static void RememberVarietyIdentity(ISet<string> blockedOrSelected, string? identifier)
+        {
+            if (blockedOrSelected == null || identifier == null)
+                return;
+            blockedOrSelected.Add(identifier);
+        }
+
+        /// <summary>
+        /// Keep the first sorted candidate for each directory identifier and skip
+        /// identities already blocked. When <paramref name="enforce"/> is false,
+        /// returns a shallow copy of the input order unchanged.
+        /// </summary>
+        internal static List<StockCandidate> ApplyVarietyUniqueness(
+            IReadOnlyList<StockCandidate> sortedCandidates,
+            ISet<string>? blockedIdentities,
+            bool enforce)
+        {
+            if (sortedCandidates == null || sortedCandidates.Count == 0)
+                return new List<StockCandidate>();
+            if (!enforce)
+                return new List<StockCandidate>(sortedCandidates);
+
+            var blocked = blockedIdentities != null
+                ? new HashSet<string>(blockedIdentities, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+            var result = new List<StockCandidate>(sortedCandidates.Count);
+            for (int i = 0; i < sortedCandidates.Count; i++)
+            {
+                StockCandidate candidate = sortedCandidates[i];
+                string id = candidate.Identifier ?? "";
+                if (blocked.Contains(id))
+                    continue;
+                blocked.Add(id);
+                result.Add(candidate);
+            }
+            return result;
+        }
+
         /// Select an exact-budget subset first, then fall back to large-footprint-first
         /// greedy selection when no exact subset exists. Stacks may contribute 1..N
         /// units at unit sale × take; a stack is not skipped merely because the

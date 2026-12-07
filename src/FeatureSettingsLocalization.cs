@@ -38,6 +38,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Selective Contaminant Adsorbent",
             ["feature.PitcherFilterSwap"] = "Pitcher Filter Swap",
             ["feature.LargeChemJars"] = "Large Jars of Dream Dust and Caffeine Tablets",
+            ["feature.LockedCrateAutoUnlock"] = "Double-Click Unlock Locked Supply Crates",
+            ["feature.CommissaryNightAccess"] = "Restore Commissary Night Destination",
+            ["ui.lockedCrate.commandConfirm"] = "No matching keycard found. A command keycard will be consumed (highest stolen-goods heat first) to open this crate. Continue?",
             ["ui.stockingBudgetAllowance"] = "One-click stocking value limit",
             ["ui.stockingBudgetAllowance.tooltip"] = "Used only when one-click stocking is on. The official sale total after placement may reach the chosen cap, rounded down.",
             ["ui.stockingCap.atOrBelowBudget"] = "At or below customer budget",
@@ -78,6 +81,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "污染物精准吸附",
             ["feature.PitcherFilterSwap"] = "水壶滤芯直接替换",
             ["feature.LargeChemJars"] = "大罐梦尘与咖啡因含片",
+            ["feature.LockedCrateAutoUnlock"] = "双击上锁物资箱自动开锁",
+            ["feature.CommissaryNightAccess"] = "恢复配给站夜间前往",
+            ["ui.lockedCrate.commandConfirm"] = "没有对应钥匙卡，将消耗一张指挥卡打开此箱（优先使用赃物热度更高的）。是否继续？",
             ["ui.stockingBudgetAllowance"] = "一键上货总价值上限",
             ["ui.stockingBudgetAllowance.tooltip"] = "仅在「一键上货」开启时生效。上柜后的官方总计可达到所选上限（向下取整）。",
             ["ui.stockingCap.atOrBelowBudget"] = "不高于顾客预算",
@@ -118,6 +124,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "汚染物質の精密吸着",
             ["feature.PitcherFilterSwap"] = "ピッチャーフィルターの直接交換",
             ["feature.LargeChemJars"] = "大瓶の夢塵とカフェイン錠",
+            ["feature.LockedCrateAutoUnlock"] = "ダブルクリックで施錠物資箱を解錠",
+            ["feature.CommissaryNightAccess"] = "配給所への夜間アクセスを復元",
+            ["ui.lockedCrate.commandConfirm"] = "対応するキーカードがありません。コマンドカードを消費してこの箱を開けます（盗品熱が高いもの優先）。続行しますか？",
             ["ui.stockingBudgetAllowance"] = "ワンクリック陳列の合計金額上限",
             ["ui.stockingBudgetAllowance.tooltip"] = "「ワンクリック陳列」がオンのときだけ使います。陳列後の公式合計は、切り下げた選択上限まで達することがあります。",
             ["ui.stockingCap.atOrBelowBudget"] = "顧客予算以下",
@@ -158,6 +167,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Selektive Schadstoffadsorption",
             ["feature.PitcherFilterSwap"] = "Direkter Kannenfilter-Tausch",
             ["feature.LargeChemJars"] = "Große Gläser mit Traumstaub und Koffeintabletten",
+            ["feature.LockedCrateAutoUnlock"] = "Doppelklick: Verschlossene Vorratskisten öffnen",
+            ["feature.CommissaryNightAccess"] = "Kommissariat nachts wieder freischalten",
+            ["ui.lockedCrate.commandConfirm"] = "Keine passende Keycard gefunden. Eine Befehlskarte wird verbraucht (höchste Diebesgut-Hitze zuerst), um diese Kiste zu öffnen. Fortfahren?",
             ["ui.stockingBudgetAllowance"] = "Wertobergrenze für Ein-Klick-Auffüllen",
             ["ui.stockingBudgetAllowance.tooltip"] = "Gilt nur, wenn Ein-Klick-Auffüllen eingeschaltet ist. Die offizielle Verkaufssumme nach dem Platzieren darf die abgerundete Obergrenze erreichen.",
             ["ui.stockingCap.atOrBelowBudget"] = "Nicht über dem Kundenbudget",
@@ -198,6 +210,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Точная адсорбция загрязнителей",
             ["feature.PitcherFilterSwap"] = "Прямая замена фильтра кувшина",
             ["feature.LargeChemJars"] = "Большие банки с пылью снов и кофеиновыми таблетками",
+            ["feature.LockedCrateAutoUnlock"] = "Открытие запертых ящиков двойным щелчком",
+            ["feature.CommissaryNightAccess"] = "Вернуть ночной доступ к комиссариату",
+            ["ui.lockedCrate.commandConfirm"] = "Нет подходящей карты-ключа. Будет использована командная карта (сначала с большей теплотой краденого). Продолжить?",
             ["ui.stockingBudgetAllowance"] = "Предел суммы выкладки в один клик",
             ["ui.stockingBudgetAllowance.tooltip"] = "Действует только при включённой выкладке в один клик. Официальная сумма после размещения может достичь выбранного предела с округлением вниз.",
             ["ui.stockingCap.atOrBelowBudget"] = "Не выше бюджета покупателя",
@@ -238,6 +253,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Adsorption sélective des contaminants",
             ["feature.PitcherFilterSwap"] = "Remplacement direct du filtre du pichet",
             ["feature.LargeChemJars"] = "Grands pots de poussière de rêve et de comprimés de caféine",
+            ["feature.LockedCrateAutoUnlock"] = "Déverrouiller les caisses verrouillées par double-clic",
+            ["feature.CommissaryNightAccess"] = "Rétablir l’accès nocturne au commissariat",
+            ["ui.lockedCrate.commandConfirm"] = "Aucune carte-clé correspondante. Une carte de commandement sera consommée (chaleur de butin la plus élevée d'abord) pour ouvrir cette caisse. Continuer ?",
             ["ui.stockingBudgetAllowance"] = "Plafond de valeur du réapprovisionnement en un clic",
             ["ui.stockingBudgetAllowance.tooltip"] = "Utilisé uniquement lorsque le réapprovisionnement en un clic est activé. Le total officiel après placement peut atteindre le plafond choisi, arrondi à l’inférieur.",
             ["ui.stockingCap.atOrBelowBudget"] = "Pas au-dessus du budget du client",
@@ -278,6 +296,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Adsorción selectiva de contaminantes",
             ["feature.PitcherFilterSwap"] = "Sustitución directa del filtro de la jarra",
             ["feature.LargeChemJars"] = "Tarros grandes de polvo de ensueño y pastillas de cafeína",
+            ["feature.LockedCrateAutoUnlock"] = "Abrir cajas de suministro cerradas con doble clic",
+            ["feature.CommissaryNightAccess"] = "Restaurar el acceso nocturno al comisariato",
+            ["ui.lockedCrate.commandConfirm"] = "No hay tarjeta llave coincidente. Se consumirá una tarjeta de mando (mayor calor de botín primero) para abrir esta caja. ¿Continuar?",
             ["ui.stockingBudgetAllowance"] = "Límite de valor de la reposición en un clic",
             ["ui.stockingBudgetAllowance.tooltip"] = "Solo se usa cuando la reposición en un clic está activada. El total oficial tras colocar puede alcanzar el límite elegido, redondeado hacia abajo.",
             ["ui.stockingCap.atOrBelowBudget"] = "No superior al presupuesto del cliente",
@@ -318,6 +339,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Selektywna adsorpcja zanieczyszczeń",
             ["feature.PitcherFilterSwap"] = "Bezpośrednia wymiana filtra dzbanka",
             ["feature.LargeChemJars"] = "Duże słoje pyłu snów i tabletek kofeinowych",
+            ["feature.LockedCrateAutoUnlock"] = "Odblokuj zasoby dwukrotnym kliknięciem",
+            ["feature.CommissaryNightAccess"] = "Przywróć nocny dostęp do komisariatu",
+            ["ui.lockedCrate.commandConfirm"] = "Brak pasującej karty dostępu. Zostanie zużyta karta dowodzenia (najpierw wyższe ciepło kradzieży), by otworzyć tę skrzynię. Kontynuować?",
             ["ui.stockingBudgetAllowance"] = "Limit wartości uzupełniania jednym kliknięciem",
             ["ui.stockingBudgetAllowance.tooltip"] = "Działa tylko przy włączonym uzupełnianiu jednym kliknięciem. Oficjalna suma po wystawieniu może osiągnąć wybrany limit zaokrąglony w dół.",
             ["ui.stockingCap.atOrBelowBudget"] = "Nie wyżej niż budżet klienta",
@@ -358,6 +382,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Adsorção seletiva de contaminantes",
             ["feature.PitcherFilterSwap"] = "Troca direta do filtro da jarra",
             ["feature.LargeChemJars"] = "Grandes potes de poeira dos sonhos e comprimidos de cafeína",
+            ["feature.LockedCrateAutoUnlock"] = "Destrancar caixas de suprimentos com clique duplo",
+            ["feature.CommissaryNightAccess"] = "Restaurar acesso noturno ao commissary",
+            ["ui.lockedCrate.commandConfirm"] = "Nenhum cartão-chave correspondente. Um cartão de comando será consumido (maior calor de bens roubados primeiro) para abrir esta caixa. Continuar?",
             ["ui.stockingBudgetAllowance"] = "Limite de valor da reposição em um clique",
             ["ui.stockingBudgetAllowance.tooltip"] = "Usado apenas quando a reposição em um clique está ligada. O total oficial após a colocação pode chegar ao limite escolhido, arredondado para baixo.",
             ["ui.stockingCap.atOrBelowBudget"] = "Não acima do orçamento do cliente",
@@ -398,6 +425,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "오염물질 정밀 흡착",
             ["feature.PitcherFilterSwap"] = "피처 필터 직접 교체",
             ["feature.LargeChemJars"] = "대용량 꿈의 가루와 카페인 정제",
+            ["feature.LockedCrateAutoUnlock"] = "더블클릭으로 잠긴 보급 상자 열기",
+            ["feature.CommissaryNightAccess"] = "배급소 야간 목적지 복원",
+            ["ui.lockedCrate.commandConfirm"] = "맞는 키카드가 없습니다. 지휘 카드를 소모해 이 상자를 엽니다(장물 열도가 높은 것 우선). 계속할까요?",
             ["ui.stockingBudgetAllowance"] = "원클릭 진열 총액 한도",
             ["ui.stockingBudgetAllowance.tooltip"] = "원클릭 진열이 켜져 있을 때만 적용됩니다. 진열 후 공식 합계는 내린 선택한 한도까지 도달할 수 있습니다.",
             ["ui.stockingCap.atOrBelowBudget"] = "고객 예산 이하",
@@ -438,6 +468,9 @@ namespace NextOpeningVisitors
             ["feature.SelectiveContaminantAdsorbent"] = "Adsorbimento selettivo dei contaminanti",
             ["feature.PitcherFilterSwap"] = "Sostituzione diretta del filtro della brocca",
             ["feature.LargeChemJars"] = "Grandi barattoli di polvere dei sogni e compresse di caffeina",
+            ["feature.LockedCrateAutoUnlock"] = "Sblocca casse di rifornimento con doppio clic",
+            ["feature.CommissaryNightAccess"] = "Ripristina l’accesso notturno al commissariato",
+            ["ui.lockedCrate.commandConfirm"] = "Nessuna keycard corrispondente. Verrà consumata una carta comando (prima il calore merce rubata più alto) per aprire questa cassa. Continuare?",
             ["ui.stockingBudgetAllowance"] = "Limite di valore del rifornimento con un clic",
             ["ui.stockingBudgetAllowance.tooltip"] = "Si usa solo quando il rifornimento con un clic è attivo. Il totale ufficiale dopo il piazzamento può raggiungere il tetto scelto, arrotondato per difetto.",
             ["ui.stockingCap.atOrBelowBudget"] = "Non superiore al budget del cliente",
@@ -472,6 +505,30 @@ namespace NextOpeningVisitors
             if (!table.TryGetValue(key, out string? text) || string.IsNullOrEmpty(text))
                 text = English.TryGetValue(key, out string? fallback) ? fallback : key;
             return text;
+        }
+
+
+        internal static string CurrentLocaleCode()
+        {
+            try
+            {
+                string? code = LocHelper.GetCurrentLocaleCode();
+                if (!string.IsNullOrEmpty(code))
+                    return code;
+            }
+            catch (System.Exception)
+            {
+            }
+            try
+            {
+                string? startup = LocHelper.ResolveStartupLocale();
+                if (!string.IsNullOrEmpty(startup))
+                    return startup;
+            }
+            catch (System.Exception)
+            {
+            }
+            return "en";
         }
 
         internal static string Label(ModFeature feature, string localeCode)
