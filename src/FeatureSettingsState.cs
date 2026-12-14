@@ -31,7 +31,13 @@ namespace NextOpeningVisitors
         PitcherFilterSwap = 22,
         LargeChemJars = 23,
         LockedCrateAutoUnlock = 24,
-        CommissaryNightAccess = 25
+        CommissaryNightAccess = 25,
+        UndergroundExchangeEnhancements = 26,
+        DebugLogging = 27,
+        MakeshiftReactorEnhancements = 28,
+        NutrifruitNudkaBrewing = 29,
+        // 30 was DialogueSkip (removed t257u); never reuse it.
+        ChemicalReactionSpeed = 31
     }
 
     internal static class FeatureCatalog
@@ -61,7 +67,12 @@ namespace NextOpeningVisitors
             ModFeature.PitcherFilterSwap,
             ModFeature.LargeChemJars,
             ModFeature.LockedCrateAutoUnlock,
-            ModFeature.CommissaryNightAccess
+            ModFeature.CommissaryNightAccess,
+            ModFeature.UndergroundExchangeEnhancements,
+            ModFeature.DebugLogging,
+            ModFeature.MakeshiftReactorEnhancements,
+            ModFeature.NutrifruitNudkaBrewing,
+            ModFeature.ChemicalReactionSpeed
         };
 
         internal static string Label(ModFeature feature, string localeCode)

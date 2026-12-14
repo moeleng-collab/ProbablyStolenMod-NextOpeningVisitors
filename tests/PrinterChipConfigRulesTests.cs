@@ -14,9 +14,21 @@ internal static class PrinterChipConfigRulesTests
             PrinterChipConfigRules.ChipTag == "PRINTER_CHIP_TAG",
             "Printer chip config uses stable save, tag and official identifier constants");
 
-        assert(PrinterChipConfigRules.ShouldUseFeatureUi(true) &&
-            !PrinterChipConfigRules.ShouldUseFeatureUi(false),
-            "The feature UI follows the independent gear toggle");
+        assert(PrinterChipConfigRules.ResolveAccessMode(false, true, 3) == PrinterChipAccessMode.VanillaPhysical,
+            "Feature off stays physical");
+        assert(PrinterChipConfigRules.ResolveAccessMode(true, false, 0) == PrinterChipAccessMode.VanillaPhysical,
+            "No programmable chip stays physical");
+        assert(PrinterChipConfigRules.ResolveAccessMode(true, true, 0) == PrinterChipAccessMode.VanillaPhysical,
+            "Owned but unscanned stays physical");
+        assert(PrinterChipConfigRules.ResolveAccessMode(true, true, 2) == PrinterChipAccessMode.FreeSelect,
+            "Owned and scanned enables free select");
+        assert(PrinterChipConfigRules.ShouldUseFeatureUi(true, true, 1) &&
+            !PrinterChipConfigRules.ShouldUseFeatureUi(true, true, 0) &&
+            !PrinterChipConfigRules.ShouldUseFeatureUi(false, true, 5),
+            "Feature UI requires free-select mode");
+        assert(PrinterChipConfigRules.ParseMemoryString(null).Count == 0 &&
+            string.Join(",", PrinterChipConfigRules.ParseMemoryString("a;b;a;programmable_printer_chip")) == "a,b",
+            "Memory parse splits, dedupes, and drops programmable id");
 
         assert(PrinterChipConfigRules.ChipKey("printer_chip_pistol") == "printer_chip_pistol" &&
             PrinterChipConfigRules.ChipKey("") == null &&
@@ -27,17 +39,14 @@ internal static class PrinterChipConfigRulesTests
             "Chip identity is the official item identifier");
 
         var unlocked = new HashSet<string>(StringComparer.Ordinal);
-        assert(PrinterChipConfigRules.CanRegister(true, "printer_chip_pistol", unlocked) &&
-            PrinterChipConfigRules.TryRegister(true, "printer_chip_pistol", unlocked) &&
-            unlocked.Contains("printer_chip_pistol"),
-            "An unregistered official chip can be added to the shared set");
         assert(!PrinterChipConfigRules.CanRegister(true, "printer_chip_pistol", unlocked) &&
             !PrinterChipConfigRules.TryRegister(true, "printer_chip_pistol", unlocked),
-            "A duplicate official identifier cannot be registered again");
+            "Drag-register consume is retired");
+        unlocked.Add("printer_chip_pistol");
         assert(!PrinterChipConfigRules.CanRegister(false, "printer_chip_rds", unlocked) &&
             !PrinterChipConfigRules.TryRegister(false, "printer_chip_rds", unlocked) &&
             !unlocked.Contains("printer_chip_rds"),
-            "Registration is ignored while the feature is off");
+            "Registration stays ignored");
         assert(!PrinterChipConfigRules.CanRegister(true, null, unlocked) &&
             !PrinterChipConfigRules.CanRegister(true, "", unlocked) &&
             !PrinterChipConfigRules.CanRegister(true, "x", null!),
@@ -64,13 +73,14 @@ internal static class PrinterChipConfigRulesTests
             !PrinterChipConfigRules.CanUnregister(false, "printer_chip_pistol", unlocked, busy),
             "Withdrawal requires the feature to be on and the chip to be registered");
 
-        PrinterChipConfigRules.TryRegister(true, "printer_chip_pistol", unlocked);
-        PrinterChipConfigRules.TryRegister(true, "printer_chip_rds", unlocked);
+        unlocked.Add("printer_chip_pistol");
+        unlocked.Add("printer_chip_rds");
         assert(PrinterChipConfigRules.CanSelect(true, false, "printer_chip_pistol", unlocked) &&
             !PrinterChipConfigRules.CanSelect(true, true, "printer_chip_pistol", unlocked) &&
             !PrinterChipConfigRules.CanSelect(false, false, "printer_chip_pistol", unlocked) &&
-            !PrinterChipConfigRules.CanSelect(true, false, "unknown", unlocked),
-            "Select only assigns a registered chip on an idle printer while the feature is on");
+            !PrinterChipConfigRules.CanSelect(true, false, "unknown", unlocked) &&
+            !PrinterChipConfigRules.CanSelect(true, false, "programmable_printer_chip", unlocked),
+            "Select only assigns an available recipe on an idle printer while free-select is active");
         assert(!PrinterChipConfigRules.CanSelect(true, false, "printer_chip_pistol", unlocked, key => key != "printer_chip_pistol"),
             "Select hides chips whose definitions are currently unavailable");
 
@@ -82,25 +92,41 @@ internal static class PrinterChipConfigRulesTests
         assert(PrinterChipConfigRules.VisibleRows(null, null).Count == 0 &&
             PrinterChipConfigRules.VisibleRows(Array.Empty<string>(), null).Count == 0,
             "The empty registry yields an empty list");
+        var merged = PrinterChipConfigRules.VisibleRows(
+            new[] { "printer_chip_pistol" },
+            new[] { "printer_chip_rds", "programmable_printer_chip", "printer_chip_pistol" },
+            null);
+        assert(merged.Count == 2 && merged[0] == "printer_chip_pistol" && merged[1] == "printer_chip_rds",
+            "VisibleRows helper can still union when both sources are passed");
+        var freeSelectOnly = PrinterChipConfigRules.VisibleRows(
+            null,
+            new[] { "printer_chip_rds", "programmable_printer_chip", "printer_chip_handmade_pistol_frame" },
+            null);
+        assert(freeSelectOnly.Count == 2 &&
+               freeSelectOnly[0] == "printer_chip_handmade_pistol_frame" &&
+               freeSelectOnly[1] == "printer_chip_rds",
+            "Free-select list uses scan memory only and drops programmable id");
+        assert(PrinterChipConfigRules.VisibleRows(
+                   new[] { "printer_chip_pistol" }, new[] { "printer_chip_rds" }, null)
+               .Contains("printer_chip_pistol"),
+            "Historical Liberator chip id remains printer_chip_pistol in the bank helper");
 
         assert(PrinterChipConfigRules.IsChipDropRejectedFromInput(true, true) &&
             !PrinterChipConfigRules.IsChipDropRejectedFromInput(true, false) &&
             !PrinterChipConfigRules.IsChipDropRejectedFromInput(false, true),
-            "Input trays reject printer chips only while the feature is on");
+            "Input trays reject printer chips only while free-select UI is active");
 
         var empty = new HashSet<string>(StringComparer.Ordinal);
-        assert(PrinterChipConfigRules.CanAcceptRegistrationDrop(true, true, true, false, "chip_a", empty) &&
+        assert(!PrinterChipConfigRules.CanAcceptRegistrationDrop(true, true, true, false, "chip_a", empty) &&
             !PrinterChipConfigRules.CanAcceptRegistrationDrop(true, true, true, false, "printer_chip_pistol", unlocked) &&
-            !PrinterChipConfigRules.CanAcceptRegistrationDrop(true, true, false, false, "chip_b", empty) &&
-            !PrinterChipConfigRules.CanAcceptRegistrationDrop(true, false, true, false, "chip_b", empty) &&
-            !PrinterChipConfigRules.CanAcceptRegistrationDrop(false, true, true, false, "chip_b", empty) &&
-            PrinterChipConfigRules.CanAcceptRegistrationDrop(true, false, false, true, "proxy", empty),
-            "The registration drop zone accepts an owned unique chip or an internal proxy, and rejects the rest");
+            PrinterChipConfigRules.CanAcceptRegistrationDrop(true, false, false, true, "proxy", empty) &&
+            !PrinterChipConfigRules.CanAcceptRegistrationDrop(false, false, false, true, "proxy", empty),
+            "Only proxy placement remains accepted; consume registration drops are refused");
 
         var existing = new HashSet<string>(StringComparer.Ordinal) { "already" };
         assert(!PrinterChipConfigRules.ShouldSwallowWorldChipOnReEnable("already", existing) &&
-            PrinterChipConfigRules.ShouldSwallowWorldChipOnReEnable("fresh", existing),
-            "Re-enabling the feature does not swallow chips that were already returned from the saved list");
+            !PrinterChipConfigRules.ShouldSwallowWorldChipOnReEnable("fresh", existing),
+            "Re-enabling never swallows world chips after registration retire");
 
         var migrate = PrinterChipConfigRules.OnFeatureEnabledMigrate(
             new[]
@@ -113,15 +139,11 @@ internal static class PrinterChipConfigRulesTests
                 new PrinterSlotSnapshot("idle-known", "already", false)
             },
             existing);
-        assert(string.Join(",", migrate.KeysToRegister) == "chip_a,chip_b" &&
-            migrate.ChipsToReturn.Count == 2 &&
-            migrate.ChipsToReturn[0].PrinterToken == "idle-b" &&
-            migrate.ChipsToReturn[0].ChipKey == "chip_a" &&
-            migrate.ChipsToReturn[1].PrinterToken == "idle-known" &&
-            migrate.ChipsToReturn[1].ChipKey == "already" &&
+        assert(migrate.KeysToRegister.Count == 0 &&
+            migrate.ChipsToReturn.Count == 0 &&
             migrate.DeferredPrinters.Count == 1 &&
             migrate.DeferredPrinters[0] == "busy-a",
-            "Idle unique chips migrate into the shared set, extras are returned, and mid-job printers wait");
+            "Migration no longer consumes idle chips; busy printers still deferred");
 
         List<string> refund = PrinterChipConfigRules.OnFeatureDisabled(new[] { "chip_b", "chip_a", "chip_a", "" });
         assert(refund.Count == 2 && refund[0] == "chip_a" && refund[1] == "chip_b",
@@ -180,7 +202,7 @@ internal static class PrinterChipConfigRulesTests
             "An empty registry serializes to the current schema");
 
         var shared = new HashSet<string>(StringComparer.Ordinal);
-        PrinterChipConfigRules.TryRegister(true, "shared_chip", shared);
+        shared.Add("shared_chip");
         assert(PrinterChipConfigRules.CanSelect(true, false, "shared_chip", shared) &&
             PrinterChipConfigRules.CanSelect(true, false, "shared_chip", shared),
             "The same registered chip may be selected on more than one idle printer");

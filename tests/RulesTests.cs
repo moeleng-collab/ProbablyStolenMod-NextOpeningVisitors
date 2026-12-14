@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NextOpeningVisitors;
+using NextOpeningVisitors.Tests;
 
 internal static class RulesTests
 {
@@ -38,6 +39,14 @@ internal static class RulesTests
         PitcherFilterSwapRulesTests.Run(Assert);
         LargeChemJarRulesTests.Run(Assert);
         LockedCrateAutoUnlockRulesTests.Run(Assert);
+        CommissaryNightAccessRulesTests.Run(Assert);
+        UndergroundExchangeRulesTests.Run(Assert);
+        MakeshiftReactorRulesTests.Run(Assert);
+        NutrifruitNudkaRulesTests.Run(Assert);
+        ChemicalReactionSpeedRulesTests.Run(Assert);
+        ChemistryGuideTextRulesTests.Run(Assert);
+        ChemistryGuideLayoutRulesTests.Run(Assert);
+        DebugLogRulesTests.Run(Assert);
         OneClickStockingRulesTests.Run(Assert);
         LockForSaleRulesTests.Run(Assert);
         TestAssistantLocalization();
@@ -814,7 +823,7 @@ internal static class RulesTests
 
     private static void TestFeatureSettingsState()
     {
-        Assert(FeatureCatalog.All.Length == 24, "Every optional mod feature has an independent setting");
+        Assert(FeatureCatalog.All.Length == 29, "Every optional mod feature and the debug logging toggle has an independent setting");
         Assert((int)ModFeature.AmmoManufacturing == 15 && AmmoManufacturingRules.FeatureId == 15,
             "Ammo manufacturing uses the unused feature id 15");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AmmoManufacturing) >= 0,
@@ -843,6 +852,12 @@ internal static class RulesTests
         Assert((int)ModFeature.CommissaryNightAccess == 25 &&
             Array.IndexOf(FeatureCatalog.All, ModFeature.CommissaryNightAccess) >= 0,
             "Commissary night access uses feature id 25 and has an independent toggle");
+        Assert((int)ModFeature.UndergroundExchangeEnhancements == 26 &&
+                Array.IndexOf(FeatureCatalog.All, ModFeature.UndergroundExchangeEnhancements) >= 0,
+                "Underground exchange enhancements uses feature id 26 and has an independent toggle");
+        Assert((int)ModFeature.MakeshiftReactorEnhancements == 28 &&
+                Array.IndexOf(FeatureCatalog.All, ModFeature.MakeshiftReactorEnhancements) >= 0,
+                "Makeshift reactor enhancements uses feature id 28 and has an independent toggle");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AppointmentDeduplication) < 0,
             "Appointment deduplication is always enabled instead of optional");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.PhoneDialogueText) < 0,
@@ -882,7 +897,12 @@ internal static class RulesTests
             ModFeature.PitcherFilterSwap,
             ModFeature.LargeChemJars,
             ModFeature.LockedCrateAutoUnlock,
-            ModFeature.CommissaryNightAccess
+            ModFeature.CommissaryNightAccess,
+            ModFeature.UndergroundExchangeEnhancements,
+            ModFeature.DebugLogging,
+            ModFeature.MakeshiftReactorEnhancements,
+            ModFeature.NutrifruitNudkaBrewing,
+            ModFeature.ChemicalReactionSpeed
         };
         foreach (string locale in locales)
         {
@@ -906,10 +926,10 @@ internal static class RulesTests
             "English feature settings intro mentions the Modding gear panel only");
         Assert(FeatureCatalog.Label(ModFeature.VisitorPriority, "zh") == "供货商与奥丁下一次开店优先到访",
             "Chinese visitor-priority label is unchanged");
-        Assert(FeatureCatalog.Label(ModFeature.AmmoManufacturing, "zh") == "弹药制造",
-            "Chinese ammo-manufacturing label is 弹药制造");
-        Assert(FeatureCatalog.Label(ModFeature.AmmoManufacturing, "en") == "Ammo manufacturing",
-            "English ammo-manufacturing label is Ammo manufacturing");
+        Assert(FeatureCatalog.Label(ModFeature.AmmoManufacturing, "zh") == "弹药制造（已下线）",
+            "Chinese ammo-manufacturing label marks retirement");
+        Assert(FeatureCatalog.Label(ModFeature.AmmoManufacturing, "en") == "Ammo manufacturing (retired)",
+            "English ammo-manufacturing label marks retirement");
         Assert(FeatureCatalog.Label(ModFeature.OneClickStocking, "zh") == "一键上货",
             "Chinese one-click stocking label is 一键上货");
         Assert(FeatureCatalog.Label(ModFeature.OneClickStocking, "en") == "One-click stocking",
@@ -998,8 +1018,8 @@ internal static class RulesTests
         foreach (ModFeature feature in FeatureCatalog.All) allDisabled &= !state.IsEnabled(feature);
         Assert(allDisabled && !state.IsEnabled(ModFeature.AmmoManufacturing),
             "Disable-all updates every feature, including ammo manufacturing");
-        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25",
-            "Disable-all serializes every toggleable feature id, including 16 through 25");
+        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31",
+            "Disable-all serializes every toggleable feature id, including 16 through 29 and 31 (30 unused)");
         Assert(FeatureSettingsState.TryDeserialize(state.Serialize(), out restored), "Disable-all serializes");
         bool restoredDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) restoredDisabled &= !restored.IsEnabled(feature);
@@ -1013,17 +1033,25 @@ internal static class RulesTests
 
     private static void TestAmmoManufacturingToggle()
     {
-        Assert(AmmoManufacturingRules.ShouldRegisterItems(true), "Items register when ammo manufacturing is on");
-        Assert(!AmmoManufacturingRules.ShouldRegisterItems(false), "Items do not register when ammo manufacturing is off");
+        Assert(AmmoManufacturingRules.ShouldRegisterCompatibilityItems(),
+            "Compatibility item definitions stay registered after ammo manufacturing is retired");
+        Assert(AmmoManufacturingRules.ShouldRegisterItems(false),
+            "ShouldRegisterItems remains true for save-safe compatibility even when manufacturing is off");
+        Assert(AmmoManufacturingRules.ShouldRegisterItems(true),
+            "ShouldRegisterItems stays true when manufacturing is on");
         Assert(AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(true), "Printer and stock hooks run when the feature is on");
         Assert(!AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(false), "Printer and stock hooks no-op when the feature is off");
+        Assert(AmmoManufacturingRules.ShouldAttachPrinterRecipes(true), "Printer recipes attach when manufacturing is on");
+        Assert(!AmmoManufacturingRules.ShouldAttachPrinterRecipes(false), "Printer recipes stay off when manufacturing is retired/off");
 
         int registerCalls = 0;
         int unregisterCalls = 0;
         AmmoManufacturingRules.ApplyRegistration(false, () => registerCalls++, () => unregisterCalls++);
-        Assert(registerCalls == 0 && unregisterCalls == 1, "Applying the feature off unregisters items");
+        Assert(registerCalls == 1 && unregisterCalls == 1,
+            "Applying manufacturing off still refreshes compatibility registration");
         AmmoManufacturingRules.ApplyRegistration(true, () => registerCalls++, () => unregisterCalls++);
-        Assert(registerCalls == 1 && unregisterCalls == 1, "Applying the feature on registers items");
+        Assert(registerCalls == 2 && unregisterCalls == 2,
+            "Applying manufacturing on refreshes registration again so chip recipes can attach");
 
         var coordinator = new AmmoItemRegistrationCoordinator();
         int subscribe = 0;
@@ -1078,9 +1106,17 @@ internal static class RulesTests
     {
         var store = new MemoryFeatureStore();
         foreach (ModFeature feature in FeatureCatalog.All)
-            Assert(GlobalFeatureSettings.Read(store, feature), $"Missing global keys default on: {feature}");
-        Assert(GlobalFeatureSettings.Read(store, ModFeature.AmmoManufacturing),
-            "A store that does not mention ammo manufacturing leaves it on");
+        {
+            bool expected = GlobalFeatureSettings.DefaultEnabled(feature);
+            Assert(GlobalFeatureSettings.Read(store, feature) == expected,
+                $"Missing global keys use DefaultEnabled ({feature} => {expected})");
+        }
+        Assert(GlobalFeatureSettings.Key(ModFeature.AmmoManufacturing) == "feature.AmmoManufacturing.v2",
+            "Retired ammo manufacturing uses a new config key so old true values do not carry over");
+        Assert(!GlobalFeatureSettings.DefaultEnabled(ModFeature.AmmoManufacturing),
+            "Ammo manufacturing defaults off after vanilla Ammo Reloading Press");
+        Assert(!GlobalFeatureSettings.Read(store, ModFeature.AmmoManufacturing),
+            "A store that does not mention ammo manufacturing leaves it off");
 
         GlobalFeatureSettings.Write(store, ModFeature.AmmoManufacturing, false);
         GlobalFeatureSettings.Write(store, ModFeature.VisitorPriority, false);
@@ -1123,22 +1159,27 @@ internal static class RulesTests
             () => coordinator.Register(() => { }, () => { add++; return directoryReady; }),
             () => coordinator.Unregister(() => remove++));
         Assert(!GlobalFeatureSettings.Read(initStore, ModFeature.AmmoManufacturing) &&
-            !coordinator.ItemsRegistered && add == 0,
-            "Ammo items stay unregistered when the global toggle is off at init or apply");
+            coordinator.ItemsRegistered && add == 1,
+            "Ammo compatibility items still register when manufacturing is off at init or apply");
         Assert(!AmmoManufacturingRules.ShouldRunPrinterAndStockHooks(
             GlobalFeatureSettings.Read(initStore, ModFeature.AmmoManufacturing)),
             "Printer and stock hooks no-op when the global ammo toggle is off");
+        Assert(!AmmoManufacturingRules.ShouldAttachPrinterRecipes(
+            GlobalFeatureSettings.Read(initStore, ModFeature.AmmoManufacturing)),
+            "Printer recipes stay detached when the global ammo toggle is off");
 
         AmmoManufacturingRules.ApplyRegistration(
             true,
             () => coordinator.Register(() => { }, () => { add++; return directoryReady; }),
             () => coordinator.Unregister(() => remove++));
-        Assert(coordinator.ItemsRegistered && add == 1, "Turning the global ammo toggle on registers items");
+        Assert(coordinator.ItemsRegistered && add == 2 && remove == 1,
+            "Turning manufacturing on refreshes registration so recipes can attach");
         AmmoManufacturingRules.ApplyRegistration(
             false,
             () => coordinator.Register(() => { }, () => { add++; return directoryReady; }),
             () => coordinator.Unregister(() => remove++));
-        Assert(!coordinator.ItemsRegistered && remove == 1, "Turning the global ammo toggle off unregisters items");
+        Assert(coordinator.ItemsRegistered && add == 3 && remove == 2,
+            "Turning manufacturing off keeps compatibility items registered after refresh");
     }
 
     private static void TestAssistantLocalization()

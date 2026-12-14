@@ -48,6 +48,16 @@ namespace NextOpeningVisitors
         }
     }
 
+    /// <summary>
+    /// FreeSelect = mod config UI without placing chips (needs owned programmable chip with scanned memory).
+    /// VanillaPhysical = chip must sit in the printer slot (vanilla).
+    /// </summary>
+    internal enum PrinterChipAccessMode
+    {
+        VanillaPhysical = 0,
+        FreeSelect = 1
+    }
+
     internal static class PrinterChipConfigRules
     {
         internal const string DataKey = "printer_chip_config.v1";
@@ -56,13 +66,33 @@ namespace NextOpeningVisitors
         internal const string ProxyTag = "NOI_PRINTER_CHIP_PROXY_TAG";
         internal const string PrinterTag = "PRINTER_TAG";
         internal const string ChipTag = "PRINTER_CHIP_TAG";
+        internal const string ProgrammableChipId = "programmable_printer_chip";
+        internal const string ProgrammableChipTag = "PROGRAMMABLE_CHIP_TAG";
+        internal const string ProgrammableMemoryTag = "PROGRAMMABLE_CHIP_MEMORY_STRING";
         internal const string PrinterItemId = "printer";
         internal const string ReadyState = "STATE_READY";
         internal const string WorkingState = "STATE_WORKING";
+        internal const char MemorySeparator = ';';
 
-        internal static bool ShouldUseFeatureUi(bool featureEnabled)
+        internal static PrinterChipAccessMode ResolveAccessMode(
+            bool featureEnabled,
+            bool ownsProgrammableChip,
+            int scannedRecipeCount)
         {
-            return featureEnabled;
+            if (!featureEnabled)
+                return PrinterChipAccessMode.VanillaPhysical;
+            if (ownsProgrammableChip && scannedRecipeCount > 0)
+                return PrinterChipAccessMode.FreeSelect;
+            return PrinterChipAccessMode.VanillaPhysical;
+        }
+
+        internal static bool ShouldUseFeatureUi(
+            bool featureEnabled,
+            bool ownsProgrammableChip,
+            int scannedRecipeCount)
+        {
+            return ResolveAccessMode(featureEnabled, ownsProgrammableChip, scannedRecipeCount) ==
+                PrinterChipAccessMode.FreeSelect;
         }
 
         internal static string? ChipKey(string? identifier)
@@ -75,19 +105,36 @@ namespace NextOpeningVisitors
             return !string.IsNullOrEmpty(key);
         }
 
+        internal static bool IsProgrammableChipKey(string? key)
+        {
+            return string.Equals(key, ProgrammableChipId, StringComparison.Ordinal);
+        }
+
+        internal static List<string> ParseMemoryString(string? raw)
+        {
+            var list = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (string.IsNullOrEmpty(raw))
+                return list;
+            string[] parts = raw!.Split(MemorySeparator);
+            foreach (string part in parts)
+            {
+                if (!IsChipKey(part) || IsProgrammableChipKey(part) || !seen.Add(part))
+                    continue;
+                list.Add(part);
+            }
+            return list;
+        }
+
+        // Drag-to-register consume is retired; keep helpers returning false so old call sites stay safe.
         internal static bool CanRegister(bool featureEnabled, string? key, ISet<string> unlockedKeys)
         {
-            if (!featureEnabled || !IsChipKey(key) || unlockedKeys == null)
-                return false;
-            return !unlockedKeys.Contains(key!);
+            return false;
         }
 
         internal static bool TryRegister(bool featureEnabled, string? key, ISet<string> unlockedKeys)
         {
-            if (!CanRegister(featureEnabled, key, unlockedKeys))
-                return false;
-            unlockedKeys.Add(key!);
-            return true;
+            return false;
         }
 
         internal static ISet<string> BusySelectedKeys(IEnumerable<(bool Busy, string? SelectedKey)> printers)
@@ -129,46 +176,67 @@ namespace NextOpeningVisitors
         }
 
         internal static bool CanSelect(
-            bool featureEnabled,
+            bool freeSelectActive,
             bool machineBusy,
             string? key,
-            ISet<string> unlockedKeys,
+            ISet<string> availableKeys,
             Func<string, bool>? isDefinitionAvailable = null)
         {
-            if (!featureEnabled || machineBusy || !IsChipKey(key) || unlockedKeys == null || !unlockedKeys.Contains(key!))
+            if (!freeSelectActive || machineBusy || !IsChipKey(key) || IsProgrammableChipKey(key))
+                return false;
+            if (availableKeys == null || !availableKeys.Contains(key!))
                 return false;
             if (isDefinitionAvailable != null && !isDefinitionAvailable(key!))
                 return false;
             return true;
         }
 
+        /// <summary>
+        /// Build a unique, sorted recipe-key list. Free-select UI passes unlockedKeys=null and
+        /// only scannedMemoryKeys (t308u). The unlockedKeys parameter remains for helpers/tests
+        /// that intentionally inspect the historical bank.
+        /// </summary>
         internal static List<string> VisibleRows(
             IEnumerable<string>? unlockedKeys,
+            IEnumerable<string>? scannedMemoryKeys,
             Func<string, bool>? isDefinitionAvailable)
         {
             var rows = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            if (unlockedKeys == null)
-                return rows;
-            foreach (string key in unlockedKeys)
+            void Consider(IEnumerable<string>? source)
             {
-                if (!IsChipKey(key) || !seen.Add(key))
-                    continue;
-                if (isDefinitionAvailable != null && !isDefinitionAvailable(key))
-                    continue;
-                rows.Add(key);
+                if (source == null)
+                    return;
+                foreach (string key in source)
+                {
+                    if (!IsChipKey(key) || IsProgrammableChipKey(key) || !seen.Add(key))
+                        continue;
+                    if (isDefinitionAvailable != null && !isDefinitionAvailable(key))
+                        continue;
+                    rows.Add(key);
+                }
             }
+            Consider(unlockedKeys);
+            Consider(scannedMemoryKeys);
             rows.Sort(StringComparer.Ordinal);
             return rows;
         }
 
-        internal static bool IsChipDropRejectedFromInput(bool featureEnabled, bool isChip)
+        // Backward-compatible overload used by older tests/call sites: unlocked only.
+        internal static List<string> VisibleRows(
+            IEnumerable<string>? unlockedKeys,
+            Func<string, bool>? isDefinitionAvailable)
         {
-            return featureEnabled && isChip;
+            return VisibleRows(unlockedKeys, null, isDefinitionAvailable);
+        }
+
+        internal static bool IsChipDropRejectedFromInput(bool freeSelectActive, bool isChip)
+        {
+            return freeSelectActive && isChip;
         }
 
         internal static bool CanAcceptRegistrationDrop(
-            bool featureEnabled,
+            bool freeSelectActive,
             bool isChip,
             bool isOwned,
             bool isProxy,
@@ -176,50 +244,29 @@ namespace NextOpeningVisitors
             ISet<string> unlockedKeys)
         {
             if (isProxy)
-                return featureEnabled;
-            return isChip && isOwned && CanRegister(featureEnabled, key, unlockedKeys);
+                return freeSelectActive;
+            // Consume-on-drop registration retired; physical chips belong in the vanilla slot outside FreeSelect.
+            return false;
         }
 
         internal static bool ShouldSwallowWorldChipOnReEnable(string? key, ISet<string> unlockedKeys)
         {
-            return CanRegister(true, key, unlockedKeys);
+            return false;
         }
 
         internal static PrinterChipMigrationResult OnFeatureEnabledMigrate(
             IReadOnlyList<PrinterSlotSnapshot> slots,
             ISet<string> alreadyUnlocked)
         {
+            // Idle chips in slots are no longer auto-consumed into the unlock table.
             var result = new PrinterChipMigrationResult();
-            var registering = new HashSet<string>(StringComparer.Ordinal);
-            if (alreadyUnlocked != null)
-            {
-                foreach (string key in alreadyUnlocked)
-                {
-                    if (IsChipKey(key))
-                        registering.Add(key);
-                }
-            }
-
             if (slots == null)
                 return result;
-
             foreach (PrinterSlotSnapshot slot in slots)
             {
                 if (slot.Busy)
-                {
                     result.DeferredPrinters.Add(slot.PrinterToken);
-                    continue;
-                }
-
-                if (!IsChipKey(slot.ChipKey))
-                    continue;
-
-                if (registering.Add(slot.ChipKey!))
-                    result.KeysToRegister.Add(slot.ChipKey!);
-                else
-                    result.ChipsToReturn.Add(slot);
             }
-
             return result;
         }
 
@@ -232,7 +279,6 @@ namespace NextOpeningVisitors
             RefundBackInventory
         };
 
-        // Official GraphUtils.TryAcceptAll returns leftover unplaced units, not the accepted count.
         internal static bool IsFullyAccepted(int leftover)
         {
             return leftover == 0;

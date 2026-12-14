@@ -1,6 +1,6 @@
 # NextOpeningVisitors 文档总索引
 
-- 当前清单版本：`1.8.3`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
+- 当前清单版本：`1.8.6`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
 - 目标游戏：《Probably Stolen》`0.46D`
 - 文档结构：按功能拆分当前事实，集中记录验证状态，保留历史版本快照
 
@@ -38,7 +38,9 @@
 | 3D 打印机芯片配置 | [功能手册](features/3d-printer-chip-config.md)、[技术手册](technical/3d-printer-chip-config.md) | src/printer/ |
 | 污染物精准吸附与水壶滤芯直接替换 | [功能手册](features/selective-contaminant-adsorbent.md)、[技术手册](technical/selective-contaminant-adsorbent.md) | SelectiveAdsorbent*、PitcherFilterSwap* |
 | 大罐梦尘与咖啡因含片 | [功能手册](features/large-dream-dust-and-caffeine-jars.md)、[技术说明](technical/large-dream-dust-and-caffeine-jars.md) | src/jars/ |
+| 调试日志开关（齿轮「调试」分组，默认开启） | [功能说明](features/debug-logging.md)、[技术手册](technical/debug-logging.md) | `DebugLogRules.cs`、`DebugLog.cs`、`FeatureSettings*.cs` |
 | 双击己方上锁物资箱自动耗卡开锁 | [功能手册](features/locked-crate-auto-unlock.md)、[技术手册](technical/locked-crate-auto-unlock.md) | `LockedCrateAutoUnlockRules.cs`、`LockedCrateAutoUnlockAdapter.cs` |
+| 化学入门指南配方补充（无开关，默认开启） | [功能说明](features/chemistry-guide-text.md)、[技术手册](technical/chemistry-guide-text.md) | `ChemistryGuideTextRules.cs`、`ChemistryGuideTextAdapter.cs` |
 
 每份功能手册只记录该功能需要的内容，章节可按功能裁剪，不机械保留空模板。自动化结果的全局数字统一放在当前验证记录中，功能手册只列覆盖范围和本功能游戏内验收项。
 
@@ -48,6 +50,10 @@
 3D 打印机芯片配置、污染物精准吸附、水壶滤芯直接替换、大罐梦尘与咖啡因含片已随 1.8.2 纳入正式包，详见[1.8.2 更新说明](v1.8.2-update.md)与[1.8.2 发布记录](validation/v1.8.2.md)。游戏内专项验收仍以验证记录为准。
 
 普通背包尺寸与页数升级已随 1.8.0 写入源码，详见[1.8.0 更新说明](v1.8.0-update.md)。
+
+## 待办
+
+- [待办](todo.md)：2026-12-09 记录的 5 条新需求，尚未开工。
 
 ## 公共文档
 

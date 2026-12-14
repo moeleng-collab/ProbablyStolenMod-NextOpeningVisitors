@@ -98,3 +98,20 @@
 | --- | --- | --- | --- |
 | 恢复配给站夜间前往 | `feature.CommissaryNightAccess` | 开启 | 完全按上层区／原版隐藏逻辑，不改写 `IsDiscovered`。 |
 
+
+## 本轮新增开关（源码已实现，尚未游戏内验收）
+
+- `ModFeature.UndergroundExchangeEnhancements`（id 26，齿轮「交易与柜台」，默认开启；中文「地下交易所增强」）：覆盖待办 2／3／4（无限兑换、垃圾桶高亮、解锁后桶上显示交易清单）。规格见 [地下交易所增强](underground-exchange-enhancements.md) 与 [技术手册](../technical/underground-exchange-enhancements.md)。关闭后兑换次数、垃圾桶 UI／高亮均回原版。
+
+## 本轮新增开关：调试日志（源码已实现，尚未游戏内验收）
+
+- `ModFeature.DebugLogging`（id 27，齿轮新增分组「调试」，默认开启；中文「调试日志」，英文「Debug Logging」，配置键 `feature.DebugLogging`）。关闭后经 `DebugLog.Log` 写出的调试日志不再写入；失败警告（`Warning`）、错误与初始化／停用生命周期日志不受影响。详见 [调试日志开关](debug-logging.md) 与 [技术手册](../technical/debug-logging.md)。
+
+
+## 本轮新增开关：营养果酿造努特加（源码已实现，尚未游戏内验收）
+
+- `ModFeature.NutrifruitNudkaBrewing`（id 29，齿轮「物品与制造」，默认开启；中文「营养果酿造努特加」）：营养果可作酒瓶发酵原料，完成后替换为原版努特加。规格见 [营养果酿造努特加](nutrifruit-nudka-brewing.md) 与 [技术手册](../technical/nutrifruit-nudka-brewing.md)。
+
+## 本轮新增开关：化学反应加速（源码已实现，尚未游戏内验收）
+
+- `ModFeature.ChemicalReactionSpeed`（id 31，跳过已删除对话跳过的 30；齿轮「物品与制造」，默认开启；中文「化学反应加速（10倍）」，配置键 `feature.ChemicalReactionSpeed`）：制药所需的液体化学反应（酸碱中和、蛋白质沉淀、加热板萃取／合成等 15 种）10 倍速（用户 t270u 从 2 倍改为 10 倍）；过热分解、沸腾、氯消毒保持原版。关闭即原版速度。规格见 [化学反应加速](chemical-reaction-speed.md) 与 [技术手册](../technical/chemical-reaction-speed.md)。

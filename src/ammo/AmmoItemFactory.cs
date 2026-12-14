@@ -27,6 +27,17 @@ namespace NextOpeningVisitors
             item.name = AmmoItemLocalization.ChipName(spec.Id);
             item.shortDescription = AmmoItemLocalization.ChipDescription();
             item.unitValue = AmmoItemIds.ChipValue;
+            AudioHelper.InitSmallModule(item);
+
+            bool manufacturing = FeatureSettings.IsEnabled(ModFeature.AmmoManufacturing);
+            if (!AmmoManufacturingRules.ShouldAttachPrinterRecipes(manufacturing))
+            {
+                DebugLog.Log(
+                    "Ammo manufacturing is off; registered chip '" + spec.Id +
+                    "' as a save-compatibility item without a printer recipe.");
+                return item;
+            }
+
             item.EnableTag("PRINTER_CHIP_TAG");
             MachineProgressHelper.SetDualAdditionalRequiredItem(
                 item,
@@ -39,7 +50,6 @@ namespace NextOpeningVisitors
                 useDefaultTooltip: true,
                 AmmoItemIds.ChipCaseOutputCount,
                 spec.RequiresMetalModule ? AmmoItemIds.MetalPrintingModuleTag : null);
-            AudioHelper.InitSmallModule(item);
             return item;
         }
 
@@ -47,7 +57,7 @@ namespace NextOpeningVisitors
         {
             GameItem item = ItemDirectory.CreateEmptyItem(AmmoItemIds.Gunpowder)
                 .SetSpriteAndShapeFromMod(AmmoItemIds.ManifestId, AmmoItemIds.Gunpowder);
-            // 官方按格子中心像素取样，当前火药图左上格中心透明，所以手动锁成 3×2。
+            // Official sampling uses cell-center alpha; lock a solid 3x2.
             item.SetShape(new GridShapeBuilder().SetData(AmmoItemIds.GunpowderShapeCells, AmmoItemIds.GunpowderShapeWidth));
             item.name = AmmoItemLocalization.GunpowderName();
             item.flavorText = AmmoItemLocalization.GunpowderFlavor();

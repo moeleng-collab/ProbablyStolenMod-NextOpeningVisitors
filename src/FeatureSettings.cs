@@ -45,12 +45,20 @@ namespace NextOpeningVisitors
                 ModFeature.SelectiveContaminantAdsorbent,
                 ModFeature.PitcherFilterSwap,
                 ModFeature.LargeChemJars,
-                ModFeature.LockedCrateAutoUnlock
+                ModFeature.LockedCrateAutoUnlock,
+                ModFeature.MakeshiftReactorEnhancements,
+                ModFeature.NutrifruitNudkaBrewing,
+                ModFeature.ChemicalReactionSpeed
             }),
             ("ui.groupTrade", new[]
             {
                 ModFeature.OneClickStocking,
-                ModFeature.TradeProfitRow
+                ModFeature.TradeProfitRow,
+                ModFeature.UndergroundExchangeEnhancements
+            }),
+            ("ui.groupDebug", new[]
+            {
+                ModFeature.DebugLogging
             })
         };
 
@@ -72,6 +80,12 @@ namespace NextOpeningVisitors
         internal static void SetModActive(bool active)
         {
             _active = active;
+        }
+
+        // The debug-log toggle value itself, independent of whether the mod is active.
+        internal static bool IsDebugLoggingSettingOn()
+        {
+            return _state.IsEnabled(ModFeature.DebugLogging);
         }
 
 
@@ -105,7 +119,7 @@ namespace NextOpeningVisitors
                     ModFeature captured = feature;
                     ConfigEntry<bool> entry = config.Define(
                         GlobalFeatureSettings.Key(captured),
-                        defaultValue: true,
+                        defaultValue: GlobalFeatureSettings.DefaultEnabled(captured),
                         section,
                         () => FeatureCatalog.Label(captured, SafeLocaleCode()));
                     _entries[captured] = entry;
@@ -273,6 +287,18 @@ namespace NextOpeningVisitors
                 case ModFeature.OneClickStocking:
                 case ModFeature.TradeProfitRow:
                     TradeTabletUI.NotifySettingsChanged();
+                    break;
+                case ModFeature.UndergroundExchangeEnhancements:
+                    UndergroundExchangeAdapter.SetEnabled(IsEnabled(feature));
+                    break;
+                case ModFeature.MakeshiftReactorEnhancements:
+                    MakeshiftReactorAdapter.Apply(IsEnabled(feature));
+                    break;
+                case ModFeature.NutrifruitNudkaBrewing:
+                    NutrifruitNudkaAdapter.Apply(IsEnabled(feature));
+                    break;
+                case ModFeature.ChemicalReactionSpeed:
+                    ChemicalReactionSpeedAdapter.Apply(IsEnabled(feature));
                     break;
             }
         }

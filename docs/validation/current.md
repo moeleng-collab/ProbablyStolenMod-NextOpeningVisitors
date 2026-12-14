@@ -1,5 +1,63 @@
 # 当前验证记录
 
+## 2026-12-14 1.8.6 正式包（用户 t332u 要求重新升版本打包）
+
+版本从 **1.8.5** 升到 **1.8.6**。清单 ModVersion、Properties/AssemblyInfo.cs（FileVersion 1.8.6.0、InformationalVersion 1.8.6、AssemblyVersion 1.8.6.0）、初始化日志 Initialized: Probably Managed / 经营有方 v1.8.6、README.md 与 docs/README.md 均为 1.8.6。清单 ID 仍为 nextopeningvisitors。未上传 Workshop，未提交或推送 Git，未改 Module Crafter，未改官方反应堆升级窗口。
+
+- 相对 1.8.5 正式包：简易反应堆增强适配 2026-12-13 官方升级图；地下交易所增强修复同一类型一晚只能兑换一次。垃圾桶满导致兑换回报被销毁的问题未修复。见 docs/2026-12-14-reactor-exchange-compat.md。
+- 1.8.5 产物备份：release/backup-1.8.5-before-1.8.6/。
+- 游戏正在运行（PID 16684，10:45:41 启动），故 python build.py --no-install，未安装到 Mods/NextOpeningVisitors/。已安装清单仍为 1.8.5，已安装 DLL 仍为 10:43:54 的构建。
+- python run_tests.py：PASS: 5831 assertions。
+- python run_scan.py：Error none，Refused False，MethodsScanned 1578，Capabilities none，HardFlags 0，Findings 0。
+- 打包：python analysis/pack-186.py（与 1.8.5 的 analysis/pack-185.py 同结构）。
+- 发布 DLL：629,760 字节，SHA-256 d556f79566eb17718b6db35cc0e7e312d53d537340e01505956d43829695164e。
+- 两处发布目录逐文件哈希一致，各 27 个文件（清单、DLL、25 张 Textures/Items）。
+- ZIP：release/NextOpeningVisitors-1.8.6.zip，249,360 字节，2026-12-14 11:12:53（Asia/Shanghai），SHA-256 1299b900a8b2f8df28920861d62a151959f7604662721bf9c99ef7d474370945，根目录 NextOpeningVisitors/，27 个文件。
+- 玩家更新说明：release/NextOpeningVisitors-1.8.6-changelog.txt。工坊介绍草稿：release/NextOpeningVisitors-1.8.6-workshop-description-bbcode.txt。更新说明：docs/v1.8.6-update.md。
+- 游戏内验收：本次打包未进游戏。
+
+
+## 2026-12-11 1.8.4 重新打包（用户 t290u 要求打包；t294u 确认保持 1.8.4）
+
+版本保持 **1.8.4**，未升到 1.8.5，也未改回 1.8.1。清单 `ModVersion`、`Properties/AssemblyInfo.cs`（FileVersion 1.8.4.0、InformationalVersion 1.8.4、AssemblyVersion 1.8.4.0）和初始化日志 `Initialized: Probably Managed / 经营有方 v1.8.4` 均为 1.8.4。未上传 Workshop，未新建项目，未提交或推送 Git，未改 Module Crafter。清单 ID 仍为 `nextopeningvisitors`，`<Capabilities />` 为空。
+
+- 包含 1.8.4 正式包（2026-12-10）之后的两项本地改动：
+  1. 化学入门指南配方补充：去掉挂在 `UnityEngine.Localization.Settings.LocalizedStringDatabase.GenerateLocalizedString` 上的 Harmony 补丁（启用框反射权限提示的来源），改为在 `MultiPageUIManager.ShowPage` 之后直接写入四处 `BookChemistry` TMP 文本；删除 `src/ChemistryGuideReferenceText.cs`。
+  2. 营养果酿造努特加：成功后除 1 个原版努特加外，原酒瓶不再 `Destroy()`，改为调用 `WineHelper.ResetToEmptyBottle(bottle)` 并清除努特加酿造标记，保留为空瓶（`wine_bottle`）。
+- 旧 1.8.4 产物备份：`release/backup-1.8.4-before-repack-20261211/`，含旧 `NextOpeningVisitors-1.8.4.zip`（SHA-256 `eb7eb1558c063f8e2ed8b8987a655b79a84aa00004c52470d90f646e83c28893`）、`NextOpeningVisitors-1.8.4-changelog.txt` 和旧 `release/NextOpeningVisitors/`（DLL SHA-256 `51a04e86f96b76e34defe34d5f2907361027294f37f64f3ed9189c9e994ededb`）。
+- `python build.py`：编译成功，并安装到 `Mods/NextOpeningVisitors/`。`build` 与已安装 DLL 的 SHA-256 均为 `78ab16668f4f15fc500e6d5e616d806e3881f4c25e734195fc081f5c237715ff`，605,696 字节。
+- 规则回归：`PASS: 5800 assertions`。
+- Pending 扫描（`PendingScan.dll`，Scanner VERSION 4）：build DLL 与 ZIP 解压出的 DLL 均为 Error `<none>`，Refused `False`，MethodsScanned `1500`，Capabilities `<none>`，Findings `0`，HardFlags `0`，Pending `0`，DeprecatedCapabilities `<none>`。官方 `tests/ScanMod.dll` 与 `python run_scan.py`：Capabilities `<none>`，Findings `0`，Refused `False`。
+- 对照：备份的旧 1.8.4 ZIP 内 DLL 扫描仍为 Pending `1`、DeprecatedCapabilities `reflection-external`，点名 `ChemistryGuideTextAdapter/GenerateLocalizedStringPatch`。
+- 发布 DLL 引用程序集中没有 `Unity.Localization`；DLL 字符串中没有 `LocalizedStringDatabase`；有 `ResetToEmptyBottle`。源码中营养果成功路径唯一的 `Destroy()` 是放置失败时销毁新建的努特加，不是酒瓶。
+- 发布目录 `release/NextOpeningVisitors/`：`manifest.xml`、`NextOpeningVisitors.dll`、25 张 `Textures/Items/*.png`，无 PDB、源码、analysis、tests。贴图与项目 `Textures/` 逐文件哈希一致，清单与项目清单一致。
+- ZIP：`release/NextOpeningVisitors-1.8.4.zip`，238,639 字节，2026-12-11 11:31:57（Asia/Shanghai），SHA-256 `b92055dab58133668d73ae8e921030312ecae3b6d57df2f4be56d4ef156c404a`，deflate，根目录 `NextOpeningVisitors/`，27 个文件。ZIP 内 DLL 与 build DLL 哈希一致。
+- 玩家更新说明：`release/NextOpeningVisitors-1.8.4-changelog.txt` 与 `docs/v1.8.4-update.md` 本次未改。changelog 中营养果一条仍写“完成后酒瓶变为原版努特加”，未写保留空瓶；是否更新由用户决定。
+- 游戏内验收：本次打包未进游戏。用户此前已确认化学入门指南改动“没问题了”，营养果保留空瓶“可以”。Workshop 订阅目录仍是旧 DLL `51a04e86…`，本地 `Mods/NextOpeningVisitors/` 同 ID 会优先于 Workshop。
+
+## 2026-12-10 1.8.4 正式包（用户 t282u 要求重新打包；用户自行上传）
+
+版本 **1.8.4**。清单、程序集版本、初始化日志此前已是 1.8.4。本次把 `README.md` 与 `docs/README.md` 的当前版本从 1.8.3 同步为 1.8.4，并把清单描述中的齿轮开关数量从 23 改为 29（目录 `FeatureCatalog.All` 现为 29 项）。未上传 Workshop，未新建项目，未提交或推送 Git。清单 ID 仍为 `nextopeningvisitors`，`<Capabilities />` 为空。
+
+- 相对 1.8.3 正式包 ZIP：恢复配给站夜间前往、地下交易所增强（无限兑换、垃圾桶贴边彩虹、解锁后清单直显）、简易反应堆增强、调试日志、营养果酿造努特加、化学反应加速（10 倍）、化学入门指南配方补充（非反射写法）。营养果酿造努特加在待办中仍记为未测试（t258u）。
+- `python build.py`：编译成功，安装到 `Mods/NextOpeningVisitors/` 失败，因为游戏正在运行并锁住了安装 DLL（WinError 1224）。`build/NextOpeningVisitors.dll` 与已安装 DLL 的 SHA-256 相同，均为 `51a04e86f96b76e34defe34d5f2907361027294f37f64f3ed9189c9e994ededb`。发布目录使用 `build` DLL。
+- 规则回归：`PASS: 5809 assertions`。
+- 官方扫描：Error `<none>`，Refused `False`，MethodsScanned `1500`，Capabilities `<none>`，HardFlags `0`，Findings `0`。
+- 发布 DLL：606,208 字节，SHA-256 `51a04e86f96b76e34defe34d5f2907361027294f37f64f3ed9189c9e994ededb`。DLL 内无 `Traverse`、无 `Unity.Localization`。
+- ZIP：`release/NextOpeningVisitors-1.8.4.zip`，241,190 字节，SHA-256 `eb7eb1558c063f8e2ed8b8987a655b79a84aa00004c52470d90f646e83c28893`，27 个文件（清单、DLL、25 张 `Textures/Items`）。
+- 更新说明：`docs/v1.8.4-update.md`。玩家双语 BBCode：`release/NextOpeningVisitors-1.8.4-changelog.txt`。
+- 游戏内验收：化学入门指南改写后的钩子未在本轮进游戏核对。Hook／UI 的 DLL 改动需要完全退出并重启游戏。
+
+
+## 2026-12-10 调试日志开关（t246u，本地构建，已安装）
+
+版本仍为 **1.8.3**。官方齿轮新增「调试」分组与「调试日志」开关（`ModFeature.DebugLogging = 27`，配置键 `feature.DebugLogging`，默认开启）。新增统一调试入口 `DebugLog.Log`（前缀 `[debug] `），只在该开关开启时写入。地下交易所／垃圾桶高亮的 5 处诊断日志（pending=True、pending=False、cleared、Exchange delivery recorded、shown／hidden）改走该入口；失败警告与初始化日志不变。垃圾桶贴边彩虹发光未改。未打包、未上传、未提交。
+
+- 规则回归：`PASS: 5486 assertions`，含新增 `tests/DebugLogRulesTests.cs`（开关开启写入 1 条带前缀；关闭写入 0 条；前缀不重复；id 27 默认开启；中英文标签与分组）。
+- 官方扫描：Error `<none>`，Refused `False`，MethodsScanned `1373`，Capabilities `<none>`，HardFlags `0`，Findings `0`。
+- 构建并安装 DLL：`build/NextOpeningVisitors.dll` 与 `Mods/NextOpeningVisitors/NextOpeningVisitors.dll` 均为 550,400 字节，2026-12-10 06:38:37（Asia/Shanghai），SHA-256 `50f8dec0eb0f725863b2a069f8f455d8f36361c4bd284a094602bd4829658d95`。
+- 游戏内验收未执行：须完整退出游戏再进，在齿轮「调试」分组确认「调试日志」开关，分别在开启与关闭时查看 F8 日志。
+
 ## 2026-12-07 恢复配给站夜间前往（1.8.3 正式包之后的本地构建，已安装）
 
 版本仍为 **1.8.3**（未再升版）。新增齿轮开关「恢复配给站夜间前往」／`ModFeature.CommissaryNightAccess`（默认开）：上层区通过 `IsBannedCommissary` 隐藏官方配给站（Id `commissary`）时，在未选真实 `banned_commissary` 特性且已介绍邮票或夜间外出的情况下，把官方配给站重新显示在夜间目的地列表；关闭开关则完全按上层区隐藏。不修改上层区／天赋商店 DLL，不伪造第二处配给站。未打包、未上传 Workshop。

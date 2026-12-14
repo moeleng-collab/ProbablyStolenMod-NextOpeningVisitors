@@ -62,6 +62,11 @@ namespace NextOpeningVisitors
         {
             PrinterChipConfigSession.Begin();
             _storeReady = false;
+            _lastFreeSelect = false;
+            _lastEnabled = false;
+            _lastLoggedScanState = null;
+            _openChipField = null;
+            _applyingMode = false;
             DiscardWrapProbe();
             PrinterChipConfigUI.ResetSession();
         }
@@ -94,7 +99,7 @@ namespace NextOpeningVisitors
                 }
                 AttachAll();
                 ApplyCurrent();
-                PrinterChipConfigUI.SetEnabled(enabled && FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig));
+                PrinterChipConfigUI.SetEnabled(IsFreeSelectActive());
             }
             catch (Exception exception)
             {
@@ -102,6 +107,163 @@ namespace NextOpeningVisitors
                     "Could not apply the 3D printer chip configuration toggle. " +
                     exception.GetType().Name + ": " + exception.Message);
             }
+        }
+
+
+        /* NOI_FREESELECT_HELPERS */
+        private static bool _lastFreeSelect;
+        private static bool _applyingMode;
+        private static string? _lastLoggedScanState;
+        private static FieldInfo? _openChipField;
+
+        internal static bool IsFreeSelectActive()
+        {
+            if (!FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig))
+                return false;
+            CollectProgrammableScanState(out bool owns, out int scannedCount, out _);
+            return PrinterChipConfigRules.ShouldUseFeatureUi(true, owns, scannedCount);
+        }
+
+        /// <summary>
+        /// Re-apply printer chrome when FreeSelect flips. MayAdd*/Validate call IsFreeSelectActive
+        /// often; without this, scan-state can become True while the chip slot UI stays vanilla
+        /// because only OnWrappedCycle used to call ApplyCurrent on transition.
+        /// </summary>
+        internal static void EnsureUiModeSynced()
+        {
+            if (_applyingMode || !_storeReady)
+                return;
+            bool enabled = FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig);
+            CollectProgrammableScanState(out bool owns, out int scanned, out _);
+            bool wantFree = enabled &&
+                PrinterChipConfigRules.ShouldUseFeatureUi(true, owns, scanned);
+            if (wantFree == _lastFreeSelect && enabled == _lastEnabled)
+                return;
+            _applyingMode = true;
+            try
+            {
+                ApplyCurrent();
+            }
+            finally
+            {
+                _applyingMode = false;
+            }
+        }
+
+        /// <summary>Called after vanilla scan/delete so FreeSelect chrome can appear without a machine cycle.</summary>
+        internal static void NotifyProgrammableMemoryMaybeChanged(GameItem? chip)
+        {
+            if (chip != null && ProgrammableChipHelper.IsProgrammableChip(chip))
+            {
+                int n = 0;
+                try { n = ProgrammableChipHelper.GetMemory(chip)?.Count ?? 0; }
+                catch { n = -1; }
+                DebugLog.Log(() => "[printer-chip] memory-changed chip=" + chip.identifier + " recipes=" + n);
+            }
+            EnsureUiModeSynced();
+        }
+
+        private static GameItem? TryGetOpenProgrammableChip()
+        {
+            try
+            {
+                if (_openChipField == null)
+                    _openChipField = AccessTools.Field(typeof(ProgrammableChipHelper), "openChip");
+                if (_openChipField == null)
+                    return null;
+                return _openChipField.GetValue(null) as GameItem;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void ConsiderProgrammableChip(
+            GameItem? item,
+            ref bool ownsProgrammable,
+            List<string> memoryKeys,
+            HashSet<string> seen)
+        {
+            if (item == null || !ProgrammableChipHelper.IsProgrammableChip(item))
+                return;
+            ownsProgrammable = true;
+            List<string> memory = ProgrammableChipHelper.GetMemory(item);
+            if (memory == null)
+                return;
+            foreach (string id in memory)
+            {
+                if (!PrinterChipConfigRules.IsChipKey(id) ||
+                    PrinterChipConfigRules.IsProgrammableChipKey(id) ||
+                    !seen.Add(id))
+                    continue;
+                memoryKeys.Add(id);
+            }
+        }
+
+        private static void CollectProgrammableScanState(
+            out bool ownsProgrammable,
+            out int scannedRecipeCount,
+            out List<string> memoryKeys)
+        {
+            ownsProgrammable = false;
+            scannedRecipeCount = 0;
+            memoryKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                if (EmporiumEntry.Instance == null)
+                {
+                    LogScanStateOnce("no-emporium", false, 0);
+                    return;
+                }
+
+                // Same enumeration ScanAllOwned / GunOrder use, then include the chip whose
+                // programmable window is open (it can be missing from owned roots briefly).
+                List<GameItem> owned = EmporiumEntry.Instance.GetAllOwnedItems();
+                if (owned != null)
+                {
+                    foreach (GameItem item in owned)
+                        ConsiderProgrammableChip(item, ref ownsProgrammable, memoryKeys, seen);
+                }
+                ConsiderProgrammableChip(
+                    TryGetOpenProgrammableChip(), ref ownsProgrammable, memoryKeys, seen);
+
+                scannedRecipeCount = memoryKeys.Count;
+                LogScanStateOnce(null, ownsProgrammable, scannedRecipeCount);
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not inspect programmable printer chips. " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
+        private static void LogScanStateOnce(string? special, bool owns, int scanned)
+        {
+            bool freeSelect = special == null &&
+                PrinterChipConfigRules.ShouldUseFeatureUi(
+                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig),
+                    owns,
+                    scanned);
+            string line = special != null
+                ? "[printer-chip] scan-state: " + special
+                : "[printer-chip] scan-state owns=" + owns +
+                  " scanned=" + scanned +
+                  " freeSelect=" + freeSelect;
+            if (string.Equals(_lastLoggedScanState, line, StringComparison.Ordinal))
+                return;
+            _lastLoggedScanState = line;
+            DebugLog.Log(line);
+        }
+
+        private static ISet<string> GetAvailableChipKeys()
+        {
+            // Free-select list must match programmable scan memory only (t308u).
+            // Historical UnlockedKeys stay in the store for disable/refund, but are not selectable.
+            CollectProgrammableScanState(out _, out _, out List<string> memory);
+            return new HashSet<string>(memory, StringComparer.Ordinal);
         }
 
         internal static bool IsPrinter(GameItem? item)
@@ -118,15 +280,17 @@ namespace NextOpeningVisitors
         {
             if (!TryGetAttachment(printer, out Attachment? attachment) || attachment == null)
                 Attach(printer);
+            bool freeSelect = IsFreeSelectActive();
             if (!PrinterChipConfigRules.CanSelect(
-                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig),
+                    freeSelect,
                     IsBusy(printer),
                     key,
-                    PrinterChipConfigStore.UnlockedKeys,
+                    GetAvailableChipKeys(),
                     IsDefinitionAvailable))
                 return false;
             SetSelectedKey(printer, key);
             RefreshPrinterStatus(printer);
+            DebugLog.Log(() => "[printer-chip] selected " + key + " on printer");
             return true;
         }
 
@@ -146,13 +310,21 @@ namespace NextOpeningVisitors
 
         internal static List<PrinterChipRowInfo> VisibleRowInfo(string locale)
         {
+            CollectProgrammableScanState(out _, out _, out List<string> memory);
             var rows = new List<PrinterChipRowInfo>();
+            // Free-select UI: scanned programmable memory only. Do not union historical
+            // UnlockedKeys (old drag-register bank), or the list can show chips the
+            // programmable window does not (t308u: extra printer_chip_pistol / Liberator).
             foreach (string key in PrinterChipConfigRules.VisibleRows(
-                         PrinterChipConfigStore.UnlockedKeys, IsDefinitionAvailable))
+                         null, memory, IsDefinitionAvailable))
             {
                 if (TryDescribe(key, locale, out PrinterChipRowInfo info))
                     rows.Add(info);
             }
+            DebugLog.Log(() =>
+                "[printer-chip] config-rows scanned=" + memory.Count +
+                " visible=" + rows.Count +
+                " historicalUnlocked=" + PrinterChipConfigStore.UnlockedKeys.Count);
             return rows;
         }
 
@@ -239,30 +411,44 @@ namespace NextOpeningVisitors
                 : new List<string>();
             if (shouldQueue)
             {
-                                PrinterChipConfigStore.QueueRefund(disableRefunds);
+                PrinterChipConfigStore.QueueRefund(disableRefunds);
             }
-            else
-            {
-                            }
             _lastEnabled = enabled;
-            
-            if (enabled)
+
+            bool freeSelect = enabled && IsFreeSelectActive();
+            if (_lastFreeSelect && !freeSelect)
             {
-                foreach (string key in new List<string>(PrinterChipConfigStore.PendingRefundKeys))
-                    PrinterChipConfigStore.ClearRefund(key);
-                if (PrinterChipConfigRules.ShouldClearSettledOnEnable(true))
-                    PrinterChipConfigStore.SetRefundSettled(false);
-                MigrateIdlePrinters();
-                foreach (GameItem printer in EnumeratePrinters())
-                    ApplyFeatureUi(printer);
+                DebugLog.Log("[printer-chip] mode downgrade FreeSelect -> VanillaPhysical");
+                PrinterChipConfigUI.Close();
             }
-            else
+            else if (!_lastFreeSelect && freeSelect)
+            {
+                DebugLog.Log("[printer-chip] mode upgrade VanillaPhysical -> FreeSelect");
+            }
+            _lastFreeSelect = freeSelect;
+
+            if (!enabled)
             {
                 PrinterChipConfigUI.Close();
                 foreach (GameItem printer in EnumeratePrinters())
                     ApplyVanillaUi(printer);
                 RecoverAndFlushPendingRefunds();
+                return;
             }
+
+            foreach (string key in new List<string>(PrinterChipConfigStore.PendingRefundKeys))
+                PrinterChipConfigStore.ClearRefund(key);
+            if (PrinterChipConfigRules.ShouldClearSettledOnEnable(true))
+                PrinterChipConfigStore.SetRefundSettled(false);
+            MigrateIdlePrinters();
+            foreach (GameItem printer in EnumeratePrinters())
+            {
+                if (freeSelect)
+                    ApplyFeatureUi(printer);
+                else
+                    ApplyVanillaUi(printer);
+            }
+            PrinterChipConfigUI.SetEnabled(freeSelect);
         }
 
         private static void MigrateIdlePrinters()
@@ -482,12 +668,12 @@ namespace NextOpeningVisitors
             }
             try
             {
-                bool useFeature = PrinterChipConfigRules.ShouldUseFeatureUi(
-                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig));
-                if (!useFeature || HasRealChip(attachment.ChipInv))
+                EnsureUiModeSynced();
+                bool freeSelect = IsFreeSelectActive();
+                if (!freeSelect || HasRealChip(attachment.ChipInv))
                 {
                     attachment.OriginalCycle?.Invoke(machine, inventory, slot);
-                    if (useFeature && !IsBusy(machine))
+                    if (freeSelect && !IsBusy(machine))
                         MigrateIdlePrinters();
                     return;
                 }
@@ -601,12 +787,12 @@ namespace NextOpeningVisitors
 
         private static bool MayAddChip(GameItem printer, GameItem item, GameInventory inventory)
         {
+            EnsureUiModeSynced();
             if (!TryGetAttachment(printer, out Attachment? attachment) || attachment == null)
                 return attachment?.OriginalChipMayAdd?.Invoke(item, inventory) ?? false;
             if (attachment.PlacingBlueprint && IsProxy(item))
                 return true;
-            if (!PrinterChipConfigRules.ShouldUseFeatureUi(
-                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig)))
+            if (!IsFreeSelectActive())
                 return attachment.OriginalChipMayAdd?.Invoke(item, inventory) ?? false;
             return PrinterChipConfigRules.CanAcceptRegistrationDrop(
                 true,
@@ -623,32 +809,16 @@ namespace NextOpeningVisitors
                 return;
             if (attachment.PlacingBlueprint || IsProxy(item))
                 return;
-            if (!PrinterChipConfigRules.ShouldUseFeatureUi(
-                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig)))
+            if (!IsFreeSelectActive())
                 return;
-            if (!IsChip(item))
-                return;
-            if (!PrinterChipConfigStore.TryRegister(item.identifier))
-                return;
-            try
-            {
-                AudioManager.Instance.Play3("module_insert");
-            }
-            catch
-            {
-                // Registration already succeeded; missing audio must not roll it back.
-            }
-            item.Destroy();
-            foreach (GameItem other in EnumeratePrinters())
-                RefreshPrinterStatus(other);
-            PrinterChipConfigUI.RefreshIfOpen();
+            DebugLog.Log("[printer-chip] ignored chip drop registration; use programmable scan");
         }
 
         private static bool MayAddInput(GameItem printer, GameItem item, GameInventory inventory)
         {
+            EnsureUiModeSynced();
             bool isChip = IsChip(item);
-            if (PrinterChipConfigRules.IsChipDropRejectedFromInput(
-                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig), isChip))
+            if (PrinterChipConfigRules.IsChipDropRejectedFromInput(IsFreeSelectActive(), isChip))
                 return false;
             if (!TryGetAttachment(printer, out Attachment? attachment) || attachment == null)
                 return true;
@@ -659,31 +829,12 @@ namespace NextOpeningVisitors
         {
             if (!IsPrinter(target) || !IsChip(source))
                 return false;
-            if (!PrinterChipConfigRules.ShouldUseFeatureUi(
-                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig)))
-                return false;
-            return PrinterChipConfigRules.CanRegister(
-                true, source.identifier, PrinterChipConfigStore.UnlockedKeys) &&
-                GeneralHelper.IsItemOwned(source);
+            return false;
         }
 
         private static void OnTargetPrinter(GameItem source, GameItem target)
         {
-            if (!MayTargetPrinter(source, target))
-                return;
-            if (!PrinterChipConfigStore.TryRegister(source.identifier))
-                return;
-            try
-            {
-                AudioManager.Instance.Play3("module_insert");
-            }
-            catch
-            {
-            }
-            source.Destroy();
-            foreach (GameItem printer in EnumeratePrinters())
-                RefreshPrinterStatus(printer);
-            PrinterChipConfigUI.RefreshIfOpen();
+            // Consume-on-target registration retired (t306u).
         }
 
         private static bool TryResolveInventories(GameItem machine, out Attachment attachment)
@@ -779,7 +930,10 @@ namespace NextOpeningVisitors
 
         private static bool IsChip(GameItem? item)
         {
-            return item != null && item.IsTag(PrinterChipConfigRules.ChipTag) && !IsProxy(item);
+            return item != null &&
+                item.IsTag(PrinterChipConfigRules.ChipTag) &&
+                !IsProxy(item) &&
+                !ProgrammableChipHelper.IsProgrammableChip(item);
         }
 
         private static bool IsProxy(GameItem? item)
@@ -1194,6 +1348,11 @@ namespace NextOpeningVisitors
             return wrapProbe!;
         }
 
+        internal static string WrapConfigLabel(string text, int maxWidth)
+        {
+            return WrapToWidth(text ?? "", maxWidth);
+        }
+
         private static string WrapToWidth(string text, int maxWidth)
         {
             if (string.IsNullOrEmpty(text) || maxWidth <= 0)
@@ -1331,6 +1490,64 @@ namespace NextOpeningVisitors
             {
                 NextOpeningVisitorsMod.Log?.Warning(
                     "Could not attach 3D printer chip configuration to a new printer. " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(ProgrammableChipHelper), nameof(ProgrammableChipHelper.ScanAllOwned))]
+    internal static class ProgrammableChipScanAllOwnedPatch
+    {
+        private static void Postfix(GameItem chip, int __result)
+        {
+            try
+            {
+                PrinterChipConfigAdapter.NotifyProgrammableMemoryMaybeChanged(chip);
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not refresh printer chip config after ScanAllOwned. " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(ProgrammableChipHelper), nameof(ProgrammableChipHelper.Scan))]
+    internal static class ProgrammableChipScanPatch
+    {
+        private static void Postfix(GameItem chip, bool __result)
+        {
+            if (!__result)
+                return;
+            try
+            {
+                PrinterChipConfigAdapter.NotifyProgrammableMemoryMaybeChanged(chip);
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not refresh printer chip config after Scan. " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(ProgrammableChipHelper), nameof(ProgrammableChipHelper.Delete))]
+    internal static class ProgrammableChipDeletePatch
+    {
+        private static void Postfix(GameItem chip, bool __result)
+        {
+            if (!__result)
+                return;
+            try
+            {
+                PrinterChipConfigAdapter.NotifyProgrammableMemoryMaybeChanged(chip);
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not refresh printer chip config after Delete. " +
                     exception.GetType().Name + ": " + exception.Message);
             }
         }

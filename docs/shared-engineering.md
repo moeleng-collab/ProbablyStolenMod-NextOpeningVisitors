@@ -130,7 +130,9 @@ python Modding/NextOpeningVisitors/run_scan.py
 - **已启用**：玩家允许加载；
 - **已初始化**：日志出现当前版本的 `Initialized` 记录。
 
-游戏内 F8 可查看 Mod／调试日志，程序集或初始化错误还应检查 `Player.log`。本地与 Workshop 不应同时加载两份副本。
+游戏内 F8 可查看 Mod／调试日志，程序集或初始化错误还应检查 `Player.log`。
+
+**调试日志约定（t246u，2026-12-10）**：新需求在开发阶段加满诊断日志，统一用 `DebugLog.Log(...)` 写入（前缀 `[debug] `）。它只在官方齿轮「调试」分组的「调试日志」开关（`ModFeature.DebugLogging = 27`，默认开启）开启时输出；release 阶段玩家可关闭该开关，调试日志不再写入。失败警告／错误与 `Initialized`／`Disabled` 生命周期日志仍直接用 `NextOpeningVisitorsMod.Log`，不受开关控制。历史功能的普通信息日志不批量改造。详见 [调试日志开关](features/debug-logging.md)。本地与 Workshop 不应同时加载两份副本。
 
 访客与冷却使用原版字段；自动服务另使用自定义 `NetworkUpgrade` 和 `PlayerStore.ModData()`，具体键见功能手册。荧光莓鉴定标志按物品 `uniqueId` 保存品质记录，仍通过 `PlayerStore.ModData()` 随各存档保存。普通背包尺寸等级使用物品标签 `NOI_BACKPACK_UPGRADE_LEVEL_INT`，额外页数与页名复用原版 `STORAGE_EXPANSION_TABS_INT` / `STORAGE_TAB_NAMES_STRING`，均随各物品实例和当前存档保存；关闭开关只禁止新升级，不阻止恢复。每支 1ml 滴管的计量使用物品标签 `NEXTOPENING_DROPPER_AMOUNT_UL`，随物品 `itemState` 保存，缺省 `1000 µl`；关闭开关只恢复原版转移，不删除标签。22 项功能开关使用官方全局 `ModConfig`（`ModConfigs/nextopeningvisitors.json`），对所有存档生效；旧的每档 `feature_settings.v1` 键会被忽略且不再写入。其余高亮、预测、鉴定详情和改造人检测不新增存档数据。卸载 Mod 不会自动恢复已经写入存档的预约、冷却、现金、罪案、鉴定记录、背包升级或功能设置字段，升级和回滚前应备份存档。
 

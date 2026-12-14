@@ -53,6 +53,16 @@ args.extend([
     str(project / "src" / "jars" / "LargeChemJarRules.cs"),
     str(project / "src" / "LockedCrateAutoUnlockRules.cs"),
     str(project / "src" / "CommissaryNightAccessRules.cs"),
+    str(project / "src" / "UndergroundExchangeRules.cs"),
+    str(project / "src" / "TrashSilhouetteOutlineRules.cs"),
+    str(project / "src" / "DebugLogRules.cs"),
+    str(project / "src" / "MakeshiftReactorRules.cs"),
+    str(project / "src" / "MakeshiftReactorLocalization.cs"),
+    str(project / "src" / "NutrifruitNudkaRules.cs"),
+    str(project / "src" / "ChemicalReactionSpeedRules.cs"),
+    str(project / "src" / "ChemistryGuideTextRules.cs"),
+    str(project / "src" / "ChemistryGuideLayoutRules.cs"),
+
     str(project / "src" / "jars" / "LargeChemJarLocalization.cs"),
     str(tests / "AmmoItemRulesTests.cs"),
     str(tests / "OneClickStockingRulesTests.cs"),
@@ -66,7 +76,22 @@ args.extend([
     str(tests / "LargeChemJarRulesTests.cs"),
     str(tests / "LockedCrateAutoUnlockRulesTests.cs"),
     str(tests / "CommissaryNightAccessRulesTests.cs"),
+    str(tests / "UndergroundExchangeRulesTests.cs"),
+    str(tests / "TrashSilhouetteOutlineRulesTests.cs"),
+    str(tests / "DebugLogRulesTests.cs"),
+    str(tests / "MakeshiftReactorRulesTests.cs"),
+    str(tests / "NutrifruitNudkaRulesTests.cs"),
+    str(tests / "ChemicalReactionSpeedRulesTests.cs"),
+    str(tests / "ChemistryGuideTextRulesTests.cs"),
+    str(tests / "ChemistryGuideLayoutRulesTests.cs"),
     str(tests / "RulesTests.cs"),
 ])
-subprocess.run(args, check=True, cwd=root)
+# Windows caps a process command line at 32767 characters; the reference pack has 260+ DLLs.
+# Pass the compiler arguments through a csc response file instead.
+response_file = tests / "RulesTests.rsp"
+response_file.write_text(
+    "\n".join('"' + a.replace('"', '\\"') + '"' for a in args[2:]),
+    encoding="utf-8",
+)
+subprocess.run([args[0], args[1], "@" + str(response_file)], check=True, cwd=root)
 subprocess.run([str(dotnet), str(output)], check=True, cwd=tests)

@@ -7,9 +7,17 @@ namespace NextOpeningVisitors
         internal const ModFeature Feature = ModFeature.AmmoManufacturing;
         internal const int FeatureId = 15;
 
+        // Save-safe: keep item definitions while the mod is applying the ammo feature path,
+        // even when manufacturing is retired/off. Manufacturing hooks stay gated separately.
+        internal static bool ShouldRegisterCompatibilityItems()
+        {
+            return true;
+        }
+
+        // Legacy name kept for older tests/call sites; now means compatibility registration.
         internal static bool ShouldRegisterItems(bool featureEnabled)
         {
-            return featureEnabled;
+            return ShouldRegisterCompatibilityItems();
         }
 
         internal static bool ShouldRunPrinterAndStockHooks(bool featureEnabled)
@@ -17,10 +25,18 @@ namespace NextOpeningVisitors
             return featureEnabled;
         }
 
+        internal static bool ShouldAttachPrinterRecipes(bool featureEnabled)
+        {
+            return featureEnabled;
+        }
+
+        // Always refresh registration so chip recipes match the current manufacturing toggle.
+        // Does not leave items unregistered while the mod is active.
         internal static void ApplyRegistration(bool featureEnabled, Action register, Action unregister)
         {
-            if (ShouldRegisterItems(featureEnabled)) register();
-            else unregister();
+            unregister();
+            if (ShouldRegisterCompatibilityItems())
+                register();
         }
     }
 

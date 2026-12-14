@@ -15,7 +15,7 @@
 | 顾客需求与治安盘查高亮 | [需求与盘查高亮](features/demand-highlight.md) |
 | 真实估值、真伪原因、价值拆解与荧光莓品质 | [自动鉴定](features/appraisal-assistant.md) |
 | 改造人检测、理由与到店身份提醒 | [改造人检测](features/aug-detection.md) |
-| 弹药、火药、打印芯片与弹药盒 | [弹药与火药](features/ammo-gunpowder.md) |
+| 弹药、火药、打印芯片与弹药盒（制造已下线，默认关；定义仍登记） | [弹药与火药](features/ammo-gunpowder.md) |
 | 一键上货与交易利润栏 | [一键上货与利润栏](features/one-click-stocking-and-profit.md) |
 | 锁定出售（一键上货附加） | [锁定出售](features/lock-for-sale.md) |
 | 普通背包尺寸与页数升级 | [普通背包升级](v1.8.0-update.md)、[技术手册](technical/backpack-upgrade.md) |

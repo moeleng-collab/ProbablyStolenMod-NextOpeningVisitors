@@ -62,7 +62,15 @@ namespace NextOpeningVisitors
 
             Add(_directory, AmmoItemIds.Gunpowder, AmmoItemFactory.CreateGunpowder);
             Add(_directory, AmmoItemIds.AmmoCase, AmmoItemFactory.CreateAmmoCase);
-            NextOpeningVisitorsMod.Log?.Log("Registered 6 ammo items, 12 printer chips, gunpowder, and ammo_case.");
+            bool manufacturing = FeatureSettings.IsEnabled(ModFeature.AmmoManufacturing);
+            NextOpeningVisitorsMod.Log?.Log(
+                manufacturing
+                    ? "Registered 6 ammo items, 12 printer chips (with recipes), gunpowder, and ammo_case."
+                    : "Registered 6 ammo items, 12 printer chips (save-compat, no recipes), gunpowder, and ammo_case.");
+            DebugLog.Log(
+                manufacturing
+                    ? "Ammo manufacturing on: printer recipes and stock hooks are active."
+                    : "Ammo manufacturing off: item definitions kept for saves; printer recipes and stock hooks are idle.");
             return true;
         }
 

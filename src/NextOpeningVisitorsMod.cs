@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using HarmonyLib;
 
@@ -28,7 +28,7 @@ namespace NextOpeningVisitors
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.3");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.6");
         }
 
         public void OnDisable()
@@ -46,6 +46,8 @@ namespace NextOpeningVisitors
             LockForSaleMenu.Cleanup();
             DropperMeasurementUI.Cleanup();
             PrinterChipConfigUI.Close();
+            UndergroundExchangeAdapter.SetEnabled(false);
+            ChemistryGuideLayoutAdapter.RestoreAll();
             ModHook.OnGameLoadedLate -= HandleGameLoaded;
             ModHook.OnNewGameStarted -= HandleNewGame;
             ModHook.OnWakingUpLate -= AutoEvidenceCallController.OnWakingUp;

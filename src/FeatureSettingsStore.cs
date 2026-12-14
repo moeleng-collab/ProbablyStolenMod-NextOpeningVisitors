@@ -31,14 +31,24 @@ namespace NextOpeningVisitors
                 return "selectiveContaminantAdsorbent";
             if (feature == ModFeature.PitcherFilterSwap)
                 return "pitcherFilterSwap";
+            // v2: retired ammo manufacturing defaults off; ignore the old key so prior "true"
+            // values do not keep the superseded printer-crafting path enabled after vanilla
+            // Ammo Reloading Press shipped.
+            if (feature == ModFeature.AmmoManufacturing)
+                return "feature.AmmoManufacturing.v2";
             return "feature." + feature;
+        }
+
+        internal static bool DefaultEnabled(ModFeature feature)
+        {
+            return feature != ModFeature.AmmoManufacturing;
         }
 
         internal static bool Read(IGlobalFeatureStore store, ModFeature feature)
         {
             if (store != null && store.TryRead(Key(feature), out bool value))
                 return value;
-            return true;
+            return DefaultEnabled(feature);
         }
 
         internal static void Write(IGlobalFeatureStore store, ModFeature feature, bool enabled)

@@ -73,8 +73,7 @@ namespace NextOpeningVisitors
         {
             if (printer == null || !PrinterChipConfigAdapter.IsPrinter(printer))
                 return;
-            if (!PrinterChipConfigRules.ShouldUseFeatureUi(
-                    FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig)))
+            if (!PrinterChipConfigAdapter.IsFreeSelectActive())
                 return;
 
             CloseWindow();
@@ -151,6 +150,9 @@ namespace NextOpeningVisitors
                 WireChromeButtons(clone, layout);
                 FillOfficialRows(manager.ChemFinishElementPrefab, layout);
                 clone.SetActive(true);
+                // Lay out card text width/height only once the clone is active, so rects,
+                // TMP preferred sizes and the Select button edge are final.
+                LayoutOfficialRows(layout);
                 // Apply after SetActive so TMPLocalizer.Start/RefreshString cannot
                 // overwrite the clone title with the official chem-finisher name.
                 SetHeaderTitle(clone, layout, OfficialPrinterTitle());
@@ -206,13 +208,213 @@ namespace NextOpeningVisitors
                 return null;
             element.identifier = key ?? "";
             if (element.displayTMP != null)
+            {
+                ApplyTmpWrap(element.displayTMP);
                 element.displayTMP.text = title ?? "";
+            }
             if (element.volumeTMP != null)
+            {
+                ApplyTmpWrap(element.volumeTMP);
                 element.volumeTMP.text = volume ?? "";
+            }
             if (element.dryTMP != null)
+            {
+                ApplyTmpWrap(element.dryTMP);
                 element.dryTMP.text = detail ?? "";
+            }
             OurElements.Add(element.GetInstanceID());
             return element;
+        }
+
+
+        // t309u: official chem-finisher card is 600x100 with three fixed TMP boxes
+        // (about 288 / 234 / 234 wide, wrapping off, auto-size on). t308u only enabled
+        // wrapping, so lines wrapped at the narrow box and the extra lines were drawn
+        // below the box (overflow mode Overflow) outside the fixed-height card.
+        private const float SelectButtonGap = 20f;
+        private const float MinLabelWidth = 60f;
+        private const int MachinerySelectWidth = 75;
+        private const int MachineryStackGap = 4;
+        private static readonly Vector3[] CornerBuffer = new Vector3[4];
+        // Card instance id -> (prefab card height, prefab bottom padding under the last label).
+        // Recorded on the first pass so later passes (after SetActive) stay idempotent.
+        private static readonly Dictionary<int, Vector2> RowBaselines = new Dictionary<int, Vector2>();
+
+        private static void LayoutOfficialRows(Transform layout)
+        {
+            if (layout == null)
+                return;
+            try
+            {
+                for (int i = 0; i < layout.childCount; i++)
+                {
+                    ChemFinishElement? element = layout.GetChild(i).GetComponent<ChemFinishElement>();
+                    if (element == null || !OwnsElement(element))
+                        continue;
+                    LayoutOfficialRow(element);
+                }
+                if (layout is RectTransform layoutRect)
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(layoutRect);
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not lay out the 3D printer chip configuration cards. " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
+        private static void LayoutOfficialRow(ChemFinishElement element)
+        {
+            RectTransform card = (RectTransform)element.transform;
+            RectTransform? button = FindSelectButton(element);
+            if (button == null)
+            {
+                DebugLog.Log(() => "[printer-chip] card-wrap key=" + element.identifier + " no select button; row unchanged");
+                return;
+            }
+
+            float cardHeightBefore = card.rect.height;
+            int cardId = element.GetInstanceID();
+            bool haveBaseline = RowBaselines.TryGetValue(cardId, out Vector2 baseline);
+            Rect buttonRect = LocalRect(button, card);
+            float targetRight = buttonRect.xMin - SelectButtonGap;
+
+            var labels = new List<TextMeshProUGUI>();
+            AddLabel(labels, element.displayTMP);
+            AddLabel(labels, element.volumeTMP);
+            AddLabel(labels, element.dryTMP);
+            if (labels.Count == 0)
+                return;
+            // Top-to-bottom order by current top edge.
+            labels.Sort((a, b) => LocalRect(b.rectTransform, card).yMax.CompareTo(LocalRect(a.rectTransform, card).yMax));
+            if (!haveBaseline)
+            {
+                float originalLastBottom = LocalRect(labels[labels.Count - 1].rectTransform, card).yMin;
+                baseline = new Vector2(cardHeightBefore, Mathf.Max(0f, originalLastBottom - card.rect.yMin));
+                RowBaselines[cardId] = baseline;
+            }
+            float baseHeight = baseline.x;
+            float bottomPad = baseline.y;
+
+            var log = new System.Text.StringBuilder();
+            float shift = 0f;
+            float lastBottom = float.MaxValue;
+            for (int i = 0; i < labels.Count; i++)
+            {
+                TextMeshProUGUI label = labels[i];
+                RectTransform rt = label.rectTransform;
+                Rect before = LocalRect(rt, card);
+                float originalHeight = rt.rect.height;
+
+                // Auto-size would shrink the font to the old box; keep the current size and wrap instead.
+                label.enableAutoSizing = false;
+                label.enableWordWrapping = true;
+                label.overflowMode = TextOverflowModes.Overflow;
+
+                float newWidth = Mathf.Max(MinLabelWidth, targetRight - before.xMin);
+                SetWidthKeepingLeft(rt, newWidth);
+
+                if (shift > 0f)
+                    rt.anchoredPosition += new Vector2(0f, -shift);
+
+                label.ForceMeshUpdate(true, true);
+                float preferred = string.IsNullOrEmpty(label.text)
+                    ? originalHeight
+                    : label.GetPreferredValues(label.text, newWidth, 0f).y;
+                float newHeight = Mathf.Max(originalHeight, Mathf.Ceil(preferred));
+                SetHeightKeepingTop(rt, newHeight);
+                shift += newHeight - originalHeight;
+
+                Rect after = LocalRect(rt, card);
+                lastBottom = after.yMin;
+                int lines = label.textInfo != null ? label.textInfo.lineCount : 0;
+                log.Append(" [").Append(label.name)
+                   .Append(" left=").Append(before.xMin.ToString("F1"))
+                   .Append(" width ").Append(before.width.ToString("F1")).Append("->").Append(newWidth.ToString("F1"))
+                   .Append(" gapToButton=").Append((buttonRect.xMin - after.xMax).ToString("F1"))
+                   .Append(" lines=").Append(lines)
+                   .Append(" height ").Append(originalHeight.ToString("F1")).Append("->").Append(newHeight.ToString("F1"))
+                   .Append("]");
+            }
+
+            // Card height = distance from the card top to the last label bottom + the prefab
+            // bottom padding, never below the prefab height. Measured from the top edge because
+            // the card pivot is centered, so growing moves both edges in local space.
+            float topToLastBottom = card.rect.yMax - lastBottom;
+            float required = Mathf.Max(baseHeight, Mathf.Ceil(topToLastBottom + bottomPad));
+            if (!Mathf.Approximately(required, card.rect.height))
+                card.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, required);
+
+            float cardHeightAfter = card.rect.height;
+            string key = element.identifier;
+            float buttonLeft = buttonRect.xMin;
+            string details = log.ToString();
+            DebugLog.Log(() =>
+                "[printer-chip] card-wrap key=" + key +
+                " buttonLeft=" + buttonLeft.ToString("F1") +
+                " targetRight=" + targetRight.ToString("F1") +
+                " baseHeight=" + baseHeight.ToString("F1") +
+                " bottomPad=" + bottomPad.ToString("F1") +
+                " cardHeightBefore=" + cardHeightBefore.ToString("F1") +
+                " cardHeightAfter=" + cardHeightAfter.ToString("F1") +
+                details);
+        }
+
+        private static void AddLabel(List<TextMeshProUGUI> labels, TextMeshProUGUI? label)
+        {
+            if (label != null && !labels.Contains(label))
+                labels.Add(label);
+        }
+
+        private static RectTransform? FindSelectButton(ChemFinishElement element)
+        {
+            Button[] buttons = element.GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i] != null && buttons[i].transform is RectTransform rt)
+                    return rt;
+            }
+            return null;
+        }
+
+        private static Rect LocalRect(RectTransform target, RectTransform space)
+        {
+            target.GetWorldCorners(CornerBuffer);
+            Vector3 bl = space.InverseTransformPoint(CornerBuffer[0]);
+            Vector3 tl = space.InverseTransformPoint(CornerBuffer[1]);
+            Vector3 tr = space.InverseTransformPoint(CornerBuffer[2]);
+            Vector3 br = space.InverseTransformPoint(CornerBuffer[3]);
+            return Rect.MinMaxRect(
+                Mathf.Min(bl.x, tl.x), Mathf.Min(bl.y, br.y),
+                Mathf.Max(tr.x, br.x), Mathf.Max(tl.y, tr.y));
+        }
+
+        private static void SetWidthKeepingLeft(RectTransform rt, float width)
+        {
+            float delta = width - rt.rect.width;
+            if (Mathf.Approximately(delta, 0f))
+                return;
+            rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            rt.anchoredPosition += new Vector2(delta * rt.pivot.x, 0f);
+        }
+
+        private static void SetHeightKeepingTop(RectTransform rt, float height)
+        {
+            float delta = height - rt.rect.height;
+            if (Mathf.Approximately(delta, 0f))
+                return;
+            rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            rt.anchoredPosition += new Vector2(0f, -delta * (1f - rt.pivot.y));
+        }
+
+        private static void ApplyTmpWrap(TextMeshProUGUI label)
+        {
+            if (label == null)
+                return;
+            label.enableWordWrapping = true;
+            label.overflowMode = TextOverflowModes.Overflow;
+            label.raycastTarget = false;
         }
 
         private static bool TryOpenMachineryWindow()
@@ -253,25 +455,31 @@ namespace NextOpeningVisitors
                 return list;
             }
 
+            // Leave room for the Select button (forced to 75 wide) plus the horizontal stack
+            // gap (4) and a 20 pixel gap, so wrapped detail text stops 20 px before the button.
+            int textWidth = Math.Max(120, ListWidth - MachinerySelectWidth - MachineryStackGap - (int)SelectButtonGap);
+            DebugLog.Log(() => "[printer-chip] machinery-wrap textWidth=" + textWidth +
+                " listWidth=" + ListWidth + " selectWidth=" + MachinerySelectWidth +
+                " stackGap=" + MachineryStackGap + " buttonGap=" + SelectButtonGap);
             for (int i = 0; i < rows.Count; i++)
             {
                 PrinterChipRowInfo row = rows[i];
                 var details = new MachineryStack();
                 details.SetAlign(MachineryStack.Align.Start);
                 details.SetMainAlign(MachineryStack.Align.Start);
-                details.Add(MakeText(row.Title));
+                details.Add(MakeText(PrinterChipConfigAdapter.WrapConfigLabel(row.Title, textWidth)));
                 if (!string.IsNullOrEmpty(row.CountLine))
-                    details.Add(MakeText(row.CountLine!));
+                    details.Add(MakeText(PrinterChipConfigAdapter.WrapConfigLabel(row.CountLine!, textWidth)));
                 if (!string.IsNullOrEmpty(row.MaterialsLine))
-                    details.Add(MakeText(row.MaterialsLine!));
+                    details.Add(MakeText(PrinterChipConfigAdapter.WrapConfigLabel(row.MaterialsLine!, textWidth)));
                 if (!string.IsNullOrEmpty(row.ModulesLine))
-                    details.Add(MakeText(row.ModulesLine!));
+                    details.Add(MakeText(PrinterChipConfigAdapter.WrapConfigLabel(row.ModulesLine!, textWidth)));
 
                 string captured = row.Key;
                 MachineryButton select = new MachineryButton(
                     PrinterChipConfigLocalization.SelectButton(_locale),
                     () => HandleSelect(captured));
-                select.SetSize(75);
+                select.SetSize(MachinerySelectWidth);
 
                 MachineryStack line = MachineryStack.Horizontal(details, select);
                 line.SetAlign(MachineryStack.Align.Center);
@@ -349,10 +557,12 @@ namespace NextOpeningVisitors
                         () => HandleSelect(captured),
                         prefix + "select");
                     builder.AddSeparator(prefix + "sep", 6);
-                    window.Get(prefix + "title")?.SetPreferredSize(500f, 24f);
-                    window.Get(prefix + "count")?.SetPreferredSize(500f, 22f);
-                    window.Get(prefix + "materials")?.SetPreferredSize(500f, 22f);
-                    window.Get(prefix + "modules")?.SetPreferredSize(500f, 22f);
+                    // Fallback rows stack the Select button below the text, so the text may use
+                    // the full label width; the height grows to the wrapped preferred height.
+                    ApplyFallbackLabelWrap(window, prefix + "title", 500f, 28f);
+                    ApplyFallbackLabelWrap(window, prefix + "count", 500f, 40f);
+                    ApplyFallbackLabelWrap(window, prefix + "materials", 500f, 56f);
+                    ApplyFallbackLabelWrap(window, prefix + "modules", 500f, 40f);
                     window.Get(prefix + "select")?.SetPreferredSize(160f, 32f);
                 }
                 builder.End();
@@ -401,6 +611,7 @@ namespace NextOpeningVisitors
             _officialPanel = null;
             _officialLayout = null;
             OurElements.Clear();
+            RowBaselines.Clear();
             if (panel == null)
                 return;
             try
@@ -595,6 +806,29 @@ namespace NextOpeningVisitors
                 current = current.parent;
             }
             return false;
+        }
+
+
+        private static void ApplyFallbackLabelWrap(CustomUIWindow window, string id, float width, float height)
+        {
+            CustomUIElement? element = window.Get(id);
+            if (element == null)
+                return;
+            float grown = height;
+            TextMeshProUGUI? main = element.text;
+            if (main != null && !string.IsNullOrEmpty(main.text))
+            {
+                main.enableWordWrapping = true;
+                grown = Mathf.Max(height, Mathf.Ceil(main.GetPreferredValues(main.text, width, 0f).y));
+            }
+            element.SetPreferredSize(width, grown);
+            if (element.text != null)
+                ApplyTmpWrap(element.text);
+            if (element.root == null)
+                return;
+            TextMeshProUGUI[] labels = element.root.GetComponentsInChildren<TextMeshProUGUI>(true);
+            for (int i = 0; i < labels.Length; i++)
+                ApplyTmpWrap(labels[i]);
         }
 
         private static string FirstNonEmpty(string? first, string? second)
