@@ -126,7 +126,10 @@ namespace NextOpeningVisitors
                     {
                         client.currentCooldown = 0;
                         client.phoneState = StorePhoneClient.PhoneState.Regular;
-                    });
+                    },
+                    client => client.dialogFuncId,
+                    ReadGabrielleBookingPending(),
+                    message => DebugLog.Log(message));
 
                 ShowDialogMessage(ModLocalization.ResetStatus(
                     LocHelper.GetCurrentLocaleCode(), result.ResetCount, result.SkippedCount));
@@ -137,6 +140,39 @@ namespace NextOpeningVisitors
             {
                 NextOpeningVisitorsMod.Log?.Error("Phone cooldown reset failed. " + exception);
                 ShowDialogMessage(ModLocalization.ResetFailure(LocHelper.GetCurrentLocaleCode()));
+            }
+        }
+
+        /// <summary>
+        /// Gabrielle stores her booked visit in chip_slot_expansion/gabriel.phoneDay, not in
+        /// the future client queue. Pending while it parses to a day above 0. Read only.
+        /// </summary>
+        private static bool ReadGabrielleBookingPending()
+        {
+            const string modId = "chip_slot_expansion";
+            const string key = "gabriel.phoneDay";
+            try
+            {
+                if (!ModHelper.HasModData(modId, key)) return false;
+                string raw = ModHelper.GetModData(modId, key, "") ?? "";
+                bool pending;
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    pending = CooldownResetRules.IsGabrielleBookingPending(raw);
+                }
+                else
+                {
+                    pending = ModHelper.GetModDataInt(modId, key, 0) > 0;
+                }
+                DebugLog.Log(() => "Cooldown reset: Gabrielle gabriel.phoneDay='" + raw + "', bookingPending=" + pending + ".");
+                return pending;
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not read Gabrielle booking day for cooldown reset; treating her booking as not pending. " +
+                    exception.Message);
+                return false;
             }
         }
 

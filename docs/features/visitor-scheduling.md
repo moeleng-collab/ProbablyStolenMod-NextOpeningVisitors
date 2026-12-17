@@ -78,3 +78,63 @@
 - 免费样例键：除原版 `*Free` 外，若存在已加速的付费 ID，则 `*_free`（及一般 `*Free`）映射到该付费 ID，用于去重。
 - 不要求第三方硬编码进本模组；只要走官方电话供货商模型并填写 `alias`（Fridge Overhaul 已这样做）即可。
 - 「电话冷却一键清除」本身已兼容此类供货商；若队列里仍有该供货商的未到访预约，清除会**跳过**该联系人（防重复到访），这是既有保护而非遗漏。
+
+
+## 第三方电话联系人兼容（2026-12-16）
+
+状态：**源码已实现**（本轮）。游戏内与伽百莉工坊 / 合法药物拓展 / 非法药物拓展联调待用户验收。
+
+### 原因说明
+
+2026-12-07 的动态发现只从 `phoneClientType == Supplier` 的联系人读取 `alias`。三个模组的电话联系人都不走原版 `QueueFuturClient`，而是用私有“次日”标记，在开店 `GenerateClient`（早于 `HandleFutureClientQueue`）里 `AddClient`：
+
+| 模组 | 电话联系人 | 登记方式 | 为何原先不生效 |
+| --- | --- | --- | --- |
+| 伽百莉工坊 | 伽百莉 `81625` | 非 Supplier；`alias` 列表为空 | 无 alias 可发现；预约不进未来队列 |
+| 伽百莉工坊 | 维丝塔 `666666` | 非 Supplier；有 alias（`upper_adult_vip` 等） | 有 alias 但被 Supplier 过滤掉 |
+| 伽百莉工坊 | 星际公爵 | 非 Supplier；有 alias（`duke_delivery`） | 同上 |
+| 合法药物拓展 | Victoria / 药厂经理 `64820` | Supplier；无 alias；访客 `biondo_lm_pharma_mgr_buyer` | Supplier 但无 alias；不进未来队列 |
+| 非法药物拓展 | Stamp Enthusiast `73915` | Supplier；无 alias；访客 `biondo_id_stamp_buyer` | 同上 |
+
+这些联系人预约时本来就会约在次日上门，因此“延迟归一成下一次开店”对它们几乎无意义；玩家感知到的缺口主要是**开店队列置顶**。
+
+### 现行规则
+
+1. 从 `PhoneClientDict` **所有**联系人收集非空 `alias`（不再要求 Supplier），供本轮加速／置顶（覆盖维丝塔、公爵，以及 Fridge Overhaul）。
+2. 对已知“电话预约但不填 alias、也不进未来队列”的访客 ID 做内置兼容，置顶时认作目标：`biondo_lm_pharma_mgr_buyer`、`biondo_id_stamp_buyer`、`chip_slot_expansion.gabriel`、`chip_slot_expansion.gabriel_delivery`。
+3. 不把合法／非法模组里的非电话剧情访客（发烧病人、哮喘线等）算进优先到店。
+4. 仍不扫描完全自建、不挂 `PhoneClientDict` 的私有队列。Fridge Overhaul 与原版四家＋奥丁行为保持不变。
+
+## 同一次开门到访：第三方电话次日标记提前（2026-12-17）
+
+状态：**源码已实现**（本轮）。游戏内与 Victoria／公爵／伽百莉／邮票爱好者／维丝塔联调待用户验收。
+
+### 原因说明
+
+2026-12-16 的兼容只认出这些访客 ID，并在他们**已经进入当天 clientStack** 后置顶。Victoria（合法药物拓展）与星际公爵（伽百莉工坊）等电话预约把私有到期日记成「当天 + 1」，只有开店生成顾客时日期到了才会 AddClient。因此开门前打电话、当天开店时他们还不在队列里，置顶无效——玩家看到的是「当天没有上门」。
+
+邮票爱好者在同一次日志里能上门，是因为其到期日当时已经满足生成条件；Victoria／公爵仍停在明天。
+
+### 现行规则（与原版优先到店契约对齐）
+
+| 打电话时店铺状态 | 行为 |
+| --- | --- |
+| `MORNING`（开门前） | 若预约到期日正好是「今天 + 1」，把该私有标记改成今天，本轮开店生成时就会进队并被置顶 |
+| `OPEN`／`CLOSED` | 不改标记（模组本身已写成明天，对应「下一次开店」） |
+
+附加约束：
+
+1. 仅当「供货商与奥丁下一次开店优先到访」开启时生效。
+2. 只拉 due == currentDay + 1；更远的预约、剧情 intro、lucky water、aidDue 等一律不动。
+3. 挂钩点：StoreClientManager.GenerateClient 的 Harmony Prefix（早于方法体，也早于 ModHook OnGenerateCustomer*，从而早于第三方 AddClient）。
+4. 使用公开 ModHelper.GetModData／SetModData／GetModDataInt／SetModDataInt；不反射、不用 Traverse。
+
+| 联系人 | ModData | 键 | 读写 |
+| --- | --- | --- | --- |
+| Victoria | `biondo_legal_medicine` | `pharma_mgr_buy_day` | Int |
+| 邮票爱好者 | `biondo_illegal_drug` | `stamp_buy_day` | Int |
+| 星际公爵 | `chip_slot_expansion` | `duke.due`（"0" 表示无预约） | String |
+| 伽百莉电话 | `chip_slot_expansion` | `gabriel.phoneDay`；若 `gabriel.nextDay` 与电话的明天值相同则一并提前，否则只动 phoneDay | String |
+| 维丝塔电话 | `chip_slot_expansion` | `gabriel.vistaPhoneDay` | String |
+
+不提前：`pharma_mgr_intro_day`、发烧／哮喘等非电话剧情访客、以及无法确认为同一次电话预约的 `gabriel.nextDay`。

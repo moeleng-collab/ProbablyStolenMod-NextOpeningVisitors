@@ -75,7 +75,20 @@ VisibleRows(unlockedKeys, scannedMemoryKeys, isDefinitionAvailable)（规则层�
 
 编译：python build.py（游戏未运行时安装）。python run_tests.py。python run_scan.py。
 
-## 5. 非目标
+## 5. 与第三方打印机周期包装的兼容（2026-12-17）
+
+问题：第三方检查 onCycleEndSlotItemFunc 列表中的原版 MachinePrinter 回调时，旧 Attach 整段替换会导致找不到。
+
+修复（不改芯片配置玩法；不依赖第三方是否安装）：
+
+1. Attach **不再替换** onCycleEndSlotItemFunc。
+2. Harmony 前缀挂原版闭包周期方法（字面 MachinePrinter+<>c__DisplayClass27_0 / <Printer>b__4）：免放置接管时跳过原版，否则放行。
+3. 不引用第三方类型/程序集/ID。
+
+详见 docs/2026-12-17-printer-cycle-discoverability-compat.md。
+
+## 6. 非目标
+
 
 同功能手册。另：本轮不升版本、不正式包、不上传、不 commit/push。
 

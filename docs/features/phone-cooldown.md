@@ -51,3 +51,39 @@
 - [ ] 已就绪、非目标和 `wanted4` 不受影响。
 - [ ] 清除数、跳过数和空状态反馈正确。
 - [ ] 冷却修改保存并重载后符合对应存档。
+
+## 珈百莉兼容（2026-12-17）
+
+- 状态：源码已实现并通过纯规则测试；编译未安装；游戏内验收未执行。
+- 用户确认：「可以，单独对他修改吧」，即只把珈百莉加入清除冷却目标，不给她补 alias。
+
+### 原有行为与问题
+
+珈百莉的电话号码是 81625，对话 id 是 `chip_slot_expansion.gabrielle_phone`。她的 `phoneClientType` 为默认的 `None`，`alias` 为空列表，因此原规则 `isSupplier || validAliasCount > 0` 不把她当作目标，点击「清除冷却」时直接跳过她，也不计入跳过数。她的冷却本身仍使用原版 `phoneState`（冷却中为 5）和 `currentCooldown`。
+
+同一模组的维丝塔和公爵有 alias，Victoria 和邮票爱好者是供货商，所以不受这个问题影响。
+
+### 珈百莉例外
+
+- 仅珈百莉成为额外目标：对话 id 等于 `chip_slot_expansion.gabrielle_phone` 时认定为珈百莉；只有对话 id 为空时才按号码 81625 兜底。其他既不是供货商、也没有 alias 的联系人仍不处理。
+- 不修改珈百莉的 alias。原版 `IsPhoneClientAtStore` 和本 Mod 的 alias 逻辑都会读取 alias，补 alias 可能改变其他行为。
+- 她处于冷却中且没有待到访预约时，和其他目标一样把 `currentCooldown` 设为 0、`phoneState` 设为 `Regular`。
+
+### 未来队列与预约保护
+
+她没有 alias，也不在原版旧 ID 映射中，所以 `HasUnknownAppointmentMapping` 对她为真。若只改目标判定，只要 `futurStoreClientIdQueue` 非空，她就会被「无法确认预约归属」的保守分支跳过。她的预约不写入未来队列，而是保存在 `chip_slot_expansion` 的 `gabriel.phoneDay`，因此这个保守分支对她没有意义，对珈百莉不再生效。
+
+她的冷却在预约时开始，持续 3 天，而预约上门通常在第二天，所以上门前 `gabriel.phoneDay` 仍大于 0。若预约期间跳过她，用户刚打完电话再点清除冷却时仍然清不掉。因此即使 `gabriel.phoneDay` 大于 0，只要她处于冷却中，也清除冷却。她的电话在 `Gabriel.PhonePending` 时仍拒绝再次预约，清除冷却不写入 `gabriel.phoneDay` 或 `gabriel.nextDay`，不会取消已预约的到访日。
+
+读取 `gabriel.phoneDay` 失败时按「没有预约」处理并写警告，因为她的对话仍会在预约期间拒绝再次预约。
+
+### 开关与日志
+
+沿用现有「清除冷却」功能开关，不新增开关。珈百莉的判定、跳过和清除结果通过 `DebugLog` 输出，受「调试日志」开关控制，开关默认值不变。
+
+### 验收
+
+- [ ] 珈百莉冷却中、没有预约时，点击清除冷却后她可以再次拨打。
+- [ ] 珈百莉冷却中且已预约到访时，清除冷却仍清除她的冷却，预约日不变。
+- [ ] 未来队列非空且珈百莉没有预约时，她仍被清除。
+- [ ] Wild 等其他非供货商、无 alias 联系人仍不被清除。

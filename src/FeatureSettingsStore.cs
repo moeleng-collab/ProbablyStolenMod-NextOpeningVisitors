@@ -41,7 +41,8 @@ namespace NextOpeningVisitors
 
         internal static bool DefaultEnabled(ModFeature feature)
         {
-            return feature != ModFeature.AmmoManufacturing;
+            return feature != ModFeature.AmmoManufacturing
+                && feature != ModFeature.SeedGeneEditor;
         }
 
         internal static bool Read(IGlobalFeatureStore store, ModFeature feature)

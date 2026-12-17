@@ -209,3 +209,8 @@
 - 弹药制作下线 feature.AmmoManufacturing.v2 保持默认关。
 - 版本仍为 1.8.4；不打包、不上传、不提交。
 - 游戏内显示效果待用户完全退出并重启游戏后确认。
+
+## 兼容补丁（2026-12-17）
+
+与第三方 3D 打印机周期包装共存时，本功能仍把原版 `MachinePrinter` 周期回调留在 `onCycleEndSlotItemFunc` 调用列表上供对方发现，同时保证本模组芯片配置只执行一次周期（免放置功能开/关语义不变）。不依赖对方模组是否安装；卸载对方后本功能仍按原版+本模组逻辑工作。技术说明见 [技术手册](../technical/3d-printer-chip-config.md) 与 [compat 记录](../2026-12-17-printer-cycle-discoverability-compat.md)。
+

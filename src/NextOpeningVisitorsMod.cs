@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 
@@ -23,12 +23,13 @@ namespace NextOpeningVisitors
             LargeChemJarRegistration.EnsureDirectoryHook();
             BackpackUpgradeUI.Register();
             DropperMeasurementUI.Register();
+            SeedGeneEditorUI.Register();
             PrinterChipConfigAdapter.Register();
             FeatureSettings.ApplyAll();
             ModHook.OnGameLoadedLate += HandleGameLoaded;
             ModHook.OnNewGameStarted += HandleNewGame;
             ModHook.OnWakingUpLate += AutoEvidenceCallController.OnWakingUp;
-            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.6");
+            Log?.Log("Initialized: Probably Managed / 经营有方 v1.8.9");
         }
 
         public void OnDisable()
@@ -39,12 +40,14 @@ namespace NextOpeningVisitors
             LargeChemJarRegistration.Release();
             BackpackUpgradeUI.Unregister();
             DropperMeasurementUI.Unregister();
+            SeedGeneEditorUI.Unregister();
             PrinterChipConfigAdapter.Unregister();
             FeatureSettings.SetModActive(false);
             FeatureSettings.ApplyAll();
             TradeTabletUI.Cleanup();
             LockForSaleMenu.Cleanup();
             DropperMeasurementUI.Cleanup();
+            SeedGeneEditorUI.Cleanup();
             PrinterChipConfigUI.Close();
             UndergroundExchangeAdapter.SetEnabled(false);
             ChemistryGuideLayoutAdapter.RestoreAll();
@@ -88,7 +91,7 @@ namespace NextOpeningVisitors
         {
             try
             {
-                VisitorRules.SetExtraExpeditedIds(CollectSupplierAppointmentAliases(__instance));
+                VisitorRules.SetExtraExpeditedIds(CollectPhoneAppointmentAliases(__instance));
                 int duplicates = VisitorRules.RemoveDuplicateAppointments(
                     __instance.futurStoreClientIdQueue,
                     __instance.futurStoreClientDayQueue);
@@ -118,7 +121,7 @@ namespace NextOpeningVisitors
                 try
                 {
                     // Re-apply extras in case another mod mutated phone contacts mid-queue.
-                    VisitorRules.SetExtraExpeditedIds(CollectSupplierAppointmentAliases(__instance));
+                    VisitorRules.SetExtraExpeditedIds(CollectPhoneAppointmentAliases(__instance));
                     StoreClientManager? manager = __instance.storeClientManager;
                     if (manager?.clientStack == null) return;
 
@@ -140,12 +143,14 @@ namespace NextOpeningVisitors
         }
 
         /// <summary>
-        /// Official phone suppliers advertise their visit IDs in <c>alias</c>.
-        /// Third-party mods that use StorePhoneClient + Supplier + aliases
-        /// (e.g. beverage wholesaler couriers) are picked up here without a
-        /// hardcoded allowlist.
+        /// Collect visit IDs advertised on any official phone contact's <c>alias</c>
+        /// list. Fridge Overhaul uses Supplier + aliases; Gabrielle's Vista / Duke
+        /// contacts publish aliases without setting <c>PhoneClientType.Supplier</c>.
+        /// Filtering to Supplier only skipped those contacts. Empty-alias Suppliers
+        /// (Legal / Illegal medicine phone buyers) are covered by
+        /// <see cref="VisitorRules"/> third-party phone visit IDs instead.
         /// </summary>
-        private static List<string> CollectSupplierAppointmentAliases(PlayerStore store)
+        private static List<string> CollectPhoneAppointmentAliases(PlayerStore store)
         {
             var aliases = new List<string>();
             try
@@ -154,10 +159,7 @@ namespace NextOpeningVisitors
                 foreach (KeyValuePair<long, StorePhoneClient> pair in store.PhoneClientDict)
                 {
                     StorePhoneClient? client = pair.Value;
-                    if (client == null) continue;
-                    if (client.phoneClientType != StorePhoneClient.PhoneClientType.Supplier)
-                        continue;
-                    if (client.alias == null) continue;
+                    if (client?.alias == null) continue;
                     foreach (string alias in client.alias)
                     {
                         if (!string.IsNullOrWhiteSpace(alias))
@@ -168,7 +170,7 @@ namespace NextOpeningVisitors
             catch (Exception exception)
             {
                 NextOpeningVisitorsMod.Log?.Warning(
-                    "Could not read supplier phone aliases for visit priority; built-in IDs still apply. " +
+                    "Could not read phone contact aliases for visit priority; built-in and compat IDs still apply. " +
                     exception.Message);
             }
             return aliases;

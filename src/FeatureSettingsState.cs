@@ -37,7 +37,10 @@ namespace NextOpeningVisitors
         MakeshiftReactorEnhancements = 28,
         NutrifruitNudkaBrewing = 29,
         // 30 was DialogueSkip (removed t257u); never reuse it.
-        ChemicalReactionSpeed = 31
+        ChemicalReactionSpeed = 31,
+        JacksonWednesdayExpansion = 32,
+        SeedGeneEditor = 33,
+        CompactorFullPackAutoMove = 34
     }
 
     internal static class FeatureCatalog
@@ -72,7 +75,10 @@ namespace NextOpeningVisitors
             ModFeature.DebugLogging,
             ModFeature.MakeshiftReactorEnhancements,
             ModFeature.NutrifruitNudkaBrewing,
-            ModFeature.ChemicalReactionSpeed
+            ModFeature.ChemicalReactionSpeed,
+            ModFeature.JacksonWednesdayExpansion,
+            ModFeature.SeedGeneEditor,
+            ModFeature.CompactorFullPackAutoMove
         };
 
         internal static string Label(ModFeature feature, string localeCode)
@@ -81,6 +87,8 @@ namespace NextOpeningVisitors
                 return BackpackUpgradeLocalization.FeatureLabel(localeCode);
             if (feature == ModFeature.DropperMeasurement)
                 return DropperMeasurementLocalization.FeatureLabel(localeCode);
+            if (feature == ModFeature.SeedGeneEditor)
+                return SeedGeneEditorLocalization.FeatureLabel(localeCode);
             return FeatureSettingsLocalization.Label(feature, localeCode);
         }
     }

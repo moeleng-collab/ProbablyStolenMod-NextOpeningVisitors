@@ -33,10 +33,34 @@ namespace NextOpeningVisitors
             internal bool FeatureUiApplied;
             internal bool PlacingBlueprint;
             internal GameItem? JobBlueprint;
+            internal Action<GameItem, GameInventory, SlotMarker>? EarlyFeatureCycle;
+            internal readonly List<ExtraChipPanel> ExtraChipPanels = new List<ExtraChipPanel>();
+            internal int ConfiguringLine;
+            internal Action? WindowOpened;
+        }
+
+        private sealed class ExtraChipPanel
+        {
+            internal MachineryPanel? Panel;
+            internal PixelElement? OriginalContent;
+            internal string? OriginalLabel;
+            internal MachineryButton? Button;
+            internal MachineryText? Name;
+            internal MachineryText? Materials;
+            internal MachineryText? Modules;
+            internal MachineryStack? Stack;
+            internal bool Applied;
+            internal int LineIndex;
+            internal GameSlotInventory? ChipSlot;
         }
 
         private static readonly ConditionalWeakTable<GameItem, Attachment> Attached =
             new ConditionalWeakTable<GameItem, Attachment>();
+
+        // Set when the early cycle already ran the free-select feature cycle for this printer.
+        // The vanilla cycle prefix then skips vanilla and does not run the feature cycle again.
+        private static readonly HashSet<GameItem> EarlyFeatureHandled = new HashSet<GameItem>();
+
 
         private static readonly MethodInfo? CaptureIngotQualityMethod = AccessTools.Method(
             typeof(MachinePrinter), "CaptureIngotQuality",
@@ -288,9 +312,14 @@ namespace NextOpeningVisitors
                     GetAvailableChipKeys(),
                     IsDefinitionAvailable))
                 return false;
-            SetSelectedKey(printer, key);
+            int line = 0;
+            if (TryGetAttachment(printer, out Attachment? selectedAttachment) && selectedAttachment != null)
+                line = selectedAttachment.ConfiguringLine;
+            SetSelectedKeyForLine(printer, line, key);
+            if (TryGetAttachment(printer, out Attachment? syncAttachment) && syncAttachment != null)
+                SyncExtraLineChipPanels(printer, syncAttachment);
             RefreshPrinterStatus(printer);
-            DebugLog.Log(() => "[printer-chip] selected " + key + " on printer");
+            DebugLog.Log(() => "[printer-chip] selected " + key + " on printer line=" + (line + 1));
             return true;
         }
 
@@ -354,6 +383,8 @@ namespace NextOpeningVisitors
                 SetControlDetail(attachment.MaterialsText, null, wrapWidth);
                 SetControlDetail(attachment.ModulesText, null, wrapWidth);
             }
+            foreach (ExtraChipPanel extra in attachment.ExtraChipPanels)
+                CopyStatusToExtra(printer, extra);
             printer.contentWindow?.Validate();
         }
 
@@ -366,8 +397,14 @@ namespace NextOpeningVisitors
             if (!TryResolveInventories(machine, out Attachment attachment))
                 return;
 
+            // Do not replace onCycleEndSlotItemFunc. The vanilla MachinePrinter cycle (or any
+            // third-party wrapper already on the list) stays discoverable. Feature vs vanilla
+            // printing is decided by MachinePrinterNativeCycleSuppressPatch on the vanilla
+            // closure method. Uninstalling third-party mods leaves vanilla + this prefix path.
             attachment.OriginalCycle = machine.onCycleEndSlotItemFunc;
-            machine.onCycleEndSlotItemFunc = OnWrappedCycle;
+            DebugLog.Log(() => "[printer-chip] attach without replacing printer cycle delegate");
+            AttachEarlyFeatureCycle(machine, attachment);
+            AttachWindowOpenSync(machine, attachment);
 
             if (attachment.ChipInv != null)
             {
@@ -576,6 +613,7 @@ namespace NextOpeningVisitors
                 {
                     try
                     {
+                        attachment.ConfiguringLine = 0;
                         PrinterChipConfigUI.Open(printer);
                     }
                     catch (Exception exception)
@@ -635,6 +673,7 @@ namespace NextOpeningVisitors
             attachment.ChipPanel.SetLabel(ControlPanelLabel(locale));
             LockControlColumnWidth(printer, attachment);
             RefreshPrinterStatus(printer);
+            SyncExtraLineChipPanels(printer, attachment);
             printer.contentWindow?.Validate();
         }
 
@@ -657,41 +696,399 @@ namespace NextOpeningVisitors
             if (attachment.ChipPanel.isHidden)
                 attachment.ChipPanel.SetHidden(false);
             DestroyProxyIfPresent(attachment);
+            SyncExtraLineChipPanels(printer, attachment);
             printer.contentWindow?.Validate();
         }
 
-        private static void OnWrappedCycle(GameItem machine, GameInventory inventory, SlotMarker slot)
+        /// <summary>
+        /// Harmony prefix gate on the vanilla MachinePrinter cycle method.
+        /// Returns true to let vanilla (or a wrapper that calls into it) run; false when this
+        /// mod free-select feature cycle already handled the tick.
+        /// </summary>
+
+        /// <summary>
+        /// Night cycles and the turbo booster invoke onCycleEndEarlySlotItemFunc before
+        /// onCycleEndSlotItemFunc. After a production-line upgrade the later delegate may be a
+        /// wrapper that returns without calling the vanilla printer cycle when the chip slot is
+        /// empty. The early callback still runs, so free-select printing can start there.
+        /// The vanilla cycle delegate itself is left in place so it stays discoverable.
+        /// </summary>
+
+        private static void AttachWindowOpenSync(GameItem machine, Attachment attachment)
         {
-            if (!TryGetAttachment(machine, out Attachment? attachment) || attachment == null)
+            if (attachment.WindowOpened != null || machine.contentWindow == null)
+                return;
+            attachment.WindowOpened = () =>
             {
+                try
+                {
+                    if (TryGetAttachment(machine, out Attachment? current) && current != null)
+                        SyncExtraLineChipPanels(machine, current);
+                }
+                catch (Exception exception)
+                {
+                    NextOpeningVisitorsMod.Log?.Warning(
+                        "Could not refresh extra printer line chip panels when the window opened. " +
+                        exception.GetType().Name + ": " + exception.Message);
+                }
+            };
+            machine.contentWindow.openCallback = (Action)Delegate.Combine(machine.contentWindow.openCallback, attachment.WindowOpened);
+        }
+
+        internal static void SyncAllExtraLineChipPanels()
+        {
+            foreach (GameItem printer in EnumeratePrinters())
+            {
+                if (!TryGetAttachment(printer, out Attachment? attachment) || attachment == null)
+                    Attach(printer);
+                if (TryGetAttachment(printer, out attachment) && attachment != null)
+                    SyncExtraLineChipPanels(printer, attachment);
+            }
+        }
+
+        private static bool HasExtraProductionLines(GameItem printer)
+        {
+            var row = printer.contentWindow?.childElement as MachineryPanelRow;
+            if (row == null)
+                return false;
+            foreach (MachineryPanel panel in row.Panels)
+            {
+                if (panel != null && IsExtraLineChipRole(panel.role))
+                    return true;
+            }
+            return false;
+        }
+
+        private static GameSlotInventory? SlotInPanel(MachineryPanel panel)
+        {
+            var storages = new List<GraphNodeStorage>();
+            panel.CollectStorage(storages);
+            foreach (GraphNodeStorage storage in storages)
+            {
+                if (storage is GameSlotInventory slot)
+                    return slot;
+            }
+            return null;
+        }
+
+        private static string LineSelectedTag(int line)
+        {
+            if (line == 1)
+                return "NOI_PRINTER_SELECTED_CHIP_ID_LINE2";
+            if (line == 2)
+                return "NOI_PRINTER_SELECTED_CHIP_ID_LINE3";
+            return PrinterChipConfigRules.SelectedChipTag;
+        }
+
+        private static string? GetSelectedKeyForLine(GameItem printer, int line)
+        {
+            if (line <= 0)
+                return GetSelectedKey(printer);
+            string tag = LineSelectedTag(line);
+            if (!printer.IsTag(tag))
+                return null;
+            return PrinterChipConfigRules.ChipKey(printer.GetTagReadonly(tag).GetString());
+        }
+
+        private static void SetSelectedKeyForLine(GameItem printer, int line, string key)
+        {
+            if (line <= 0)
+            {
+                SetSelectedKey(printer, key);
                 return;
             }
+            string tag = LineSelectedTag(line);
+            printer.ModifyTag(tag, delegate(TagState state)
+            {
+                state.Enable().SetString(key);
+            });
+        }
+
+        private static void SyncLineProxyChips(GameItem printer, Attachment attachment, bool freeSelect)
+        {
+            if (!HasExtraProductionLines(printer))
+            {
+                RemoveProxyFromSlot(attachment.ChipInv);
+                return;
+            }
+            SyncOneProxy(printer, attachment, attachment.ChipInv, 0, freeSelect);
+            foreach (ExtraChipPanel extra in attachment.ExtraChipPanels)
+            {
+                if (extra.ChipSlot == null && extra.Panel != null)
+                    extra.ChipSlot = SlotInPanel(extra.Panel);
+                SyncOneProxy(printer, attachment, extra.ChipSlot, extra.LineIndex, freeSelect);
+            }
+        }
+
+        private static void SyncOneProxy(GameItem printer, Attachment attachment, GameSlotInventory? slot, int line, bool freeSelect)
+        {
+            if (slot == null)
+                return;
+            if (!freeSelect)
+            {
+                RemoveProxyFromSlot(slot);
+                return;
+            }
+            string? key = GetSelectedKeyForLine(printer, line);
+            GameItem? child = slot.childItem;
+            if (child != null && !IsProxy(child))
+                return;
+            if (string.IsNullOrEmpty(key))
+            {
+                RemoveProxyFromSlot(slot);
+                return;
+            }
+            if (child != null && IsProxy(child) && string.Equals(child.identifier, key, StringComparison.Ordinal))
+                return;
+            RemoveProxyFromSlot(slot);
+            GameItem? blueprint = CreateBlueprint(key);
+            if (blueprint == null)
+                return;
+            blueprint.EnableTag(PrinterChipConfigRules.ProxyTag);
+            attachment.PlacingBlueprint = true;
+            try
+            {
+                GraphUtils.TryAcceptAll(slot, blueprint);
+            }
+            finally
+            {
+                attachment.PlacingBlueprint = false;
+            }
+            DebugLog.Log(() => "[printer-chip] line proxy line=" + (line + 1) + " chip=" + key + " placed=" + (slot.childItem == blueprint));
+        }
+
+        private static void RemoveProxyFromSlot(GameSlotInventory? slot)
+        {
+            GameItem? child = slot?.childItem;
+            if (child != null && IsProxy(child))
+                child.Destroy();
+        }
+
+        private static void AttachEarlyFeatureCycle(GameItem machine, Attachment attachment)
+        {
+            if (attachment.EarlyFeatureCycle != null)
+                return;
+            attachment.EarlyFeatureCycle = (item, inventory, slot) => OnEarlyFeatureCycle(item);
+            machine.onCycleEndEarlySlotItemFunc = (Action<GameItem, GameInventory, SlotMarker>)Delegate.Combine(
+                machine.onCycleEndEarlySlotItemFunc,
+                attachment.EarlyFeatureCycle);
+            DebugLog.Log(() => "[printer-chip] early feature cycle attached");
+        }
+
+        private static void OnEarlyFeatureCycle(GameItem? machine)
+        {
+            if (machine == null)
+                return;
+            EarlyFeatureHandled.Remove(machine);
+            if (!TryGetAttachment(machine, out Attachment? attachment) || attachment == null)
+                return;
             try
             {
                 EnsureUiModeSynced();
+                SyncExtraLineChipPanels(machine, attachment);
                 bool freeSelect = IsFreeSelectActive();
                 if (!freeSelect || HasRealChip(attachment.ChipInv))
+                    return;
+                if (HasExtraProductionLines(machine))
                 {
-                    attachment.OriginalCycle?.Invoke(machine, inventory, slot);
-                    if (freeSelect && !IsBusy(machine))
-                        MigrateIdlePrinters();
+                    DebugLog.Log(() => "[printer-chip] early cycle leaves extra production lines to their own chips");
                     return;
                 }
+                RunFeatureCycle(machine, attachment);
+                EarlyFeatureHandled.Add(machine);
+                DebugLog.Log(() => "[printer-chip] early feature cycle ran selected=" + (GetSelectedKey(machine) ?? ""));
+                if (!IsBusy(machine))
+                    MigrateIdlePrinters();
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "3D printer chip configuration could not process an early machine cycle. " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
+        private static bool IsExtraLineChipRole(string? role)
+        {
+            return role == "line2_chip" || role == "line3_chip";
+        }
+
+        private static void SyncExtraLineChipPanels(GameItem printer, Attachment attachment)
+        {
+            var row = printer.contentWindow?.childElement as MachineryPanelRow;
+            if (row == null)
+                return;
+            foreach (MachineryPanel panel in row.Panels)
+            {
+                if (panel == null || !IsExtraLineChipRole(panel.role))
+                    continue;
+                bool known = false;
+                foreach (ExtraChipPanel extra in attachment.ExtraChipPanels)
+                {
+                    if (extra.Panel == panel)
+                    {
+                        known = true;
+                        break;
+                    }
+                }
+                if (known)
+                    continue;
+                var extraPanel = new ExtraChipPanel
+                {
+                    Panel = panel,
+                    OriginalContent = panel.content,
+                    OriginalLabel = panel.label != null ? panel.label.GetText() : null,
+                    LineIndex = panel.role == "line3_chip" ? 2 : 1,
+                    ChipSlot = SlotInPanel(panel)
+                };
+                attachment.ExtraChipPanels.Add(extraPanel);
+                DebugLog.Log(() => "[printer-chip] extra line chip panel found role=" + panel.role);
+            }
+
+            bool freeSelect = IsFreeSelectActive() && FeatureSettings.IsEnabled(ModFeature.PrinterChipConfig);
+            foreach (ExtraChipPanel extra in attachment.ExtraChipPanels)
+            {
+                if (extra.Panel == null)
+                    continue;
+                if (freeSelect)
+                    ApplyExtraFeatureUi(printer, extra);
+                else
+                    ApplyExtraVanillaUi(extra);
+            }
+            SyncLineProxyChips(printer, attachment, freeSelect);
+        }
+
+        private static void ApplyExtraFeatureUi(GameItem printer, ExtraChipPanel extra)
+        {
+            if (extra.Panel == null)
+                return;
+            string locale = PrinterChipConfigLocalization.CurrentLocale();
+            if (extra.Button == null)
+            {
+                extra.Button = new MachineryButton(ConfigureLabel(locale));
+                extra.Button.SetSize(75);
+                extra.Button.SetCallback(() =>
+                {
+                    try
+                    {
+                        if (TryGetAttachment(printer, out Attachment? opened) && opened != null)
+                            opened.ConfiguringLine = extra.LineIndex;
+                        PrinterChipConfigUI.Open(printer);
+                    }
+                    catch (Exception exception)
+                    {
+                        NextOpeningVisitorsMod.Log?.Warning(
+                            "Could not open the 3D printer chip configuration list. " +
+                            exception.GetType().Name + ": " + exception.Message);
+                    }
+                });
+            }
+            else
+            {
+                extra.Button.SetText(ConfigureLabel(locale));
+            }
+            if (extra.Name == null)
+                extra.Name = CreateControlText();
+            if (extra.Materials == null)
+                extra.Materials = CreateControlText();
+            if (extra.Modules == null)
+                extra.Modules = CreateControlText();
+            if (extra.Stack == null)
+            {
+                extra.Stack = MachineryStack.Vertical(extra.Button, extra.Name, extra.Materials, extra.Modules);
+                extra.Stack.SetAlign(MachineryStack.Align.Center);
+                extra.Stack.SetMainAlign(MachineryStack.Align.Start);
+            }
+            if (!extra.Applied || extra.Panel.content != extra.Stack)
+            {
+                extra.Panel.SetContent(extra.Stack);
+                extra.Applied = true;
+            }
+            extra.Panel.SetLabel(ControlPanelLabel(locale));
+            // Do not unhide this panel. Gabrielle hides chip panels of lines that are not selected.
+            CopyStatusToExtra(printer, extra);
+        }
+
+        private static void ApplyExtraVanillaUi(ExtraChipPanel extra)
+        {
+            if (extra.Panel == null || !extra.Applied)
+                return;
+            if (extra.OriginalContent != null)
+                extra.Panel.SetContent(extra.OriginalContent);
+            extra.Panel.SetLabel(extra.OriginalLabel ?? ChipPanelFallbackLabel());
+            extra.Applied = false;
+        }
+
+        private static void CopyStatusToExtra(GameItem printer, ExtraChipPanel extra)
+        {
+            if (extra.Name == null)
+                return;
+            if (!TryGetAttachment(printer, out Attachment? attachment) || attachment?.SelectedNameText == null)
+                return;
+            string locale = PrinterChipConfigLocalization.CurrentLocale();
+            int wrapWidth = ControlTextWidth(attachment);
+            string? key = GetSelectedKeyForLine(printer, extra.LineIndex);
+            if (PrinterChipConfigRules.IsChipKey(key) && TryDescribe(key!, locale, out PrinterChipRowInfo info))
+            {
+                SetControlText(extra.Name, info.Title, wrapWidth, hideWhenEmpty: false);
+                SetControlDetail(extra.Materials, info.MaterialsLine, wrapWidth);
+                SetControlDetail(extra.Modules, info.ModulesLine, wrapWidth);
+            }
+            else
+            {
+                SetControlText(extra.Name, PrinterChipConfigLocalization.StatusNone(locale), wrapWidth, hideWhenEmpty: false);
+                SetControlDetail(extra.Materials, null, wrapWidth);
+                SetControlDetail(extra.Modules, null, wrapWidth);
+            }
+        }
+
+        internal static bool TryHandlePrinterCyclePrefix(GameItem? machine, GameInventory? inventory, SlotMarker slot)
+        {
+            if (machine == null || !TryGetAttachment(machine, out Attachment? attachment) || attachment == null)
+                return true;
+
+            try
+            {
+                if (EarlyFeatureHandled.Remove(machine))
+                {
+                    DebugLog.Log(() => "[printer-chip] native cycle skipped; early cycle already ran feature printing");
+                    return false;
+                }
+
+                EnsureUiModeSynced();
+                SyncExtraLineChipPanels(machine, attachment);
+                bool freeSelect = IsFreeSelectActive();
+                if (!freeSelect || HasRealChip(attachment.ChipInv))
+                    return true;
+                if (HasExtraProductionLines(machine))
+                    return true;
 
                 RunFeatureCycle(machine, attachment);
+                return false;
             }
             catch (Exception exception)
             {
                 NextOpeningVisitorsMod.Log?.Warning(
                     "3D printer chip configuration could not process a machine cycle; vanilla handling will continue. " +
                     exception.GetType().Name + ": " + exception.Message);
-                try
-                {
-                    attachment.OriginalCycle?.Invoke(machine, inventory, slot);
-                }
-                catch
-                {
-                }
+                return true;
+            }
+        }
+
+        internal static void AfterPrinterCyclePrefix(GameItem? machine)
+        {
+            if (machine == null || !TryGetAttachment(machine, out _))
+                return;
+            try
+            {
+                if (IsFreeSelectActive() && !IsBusy(machine))
+                    MigrateIdlePrinters();
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "3D printer chip configuration could not migrate idle printers after a cycle. " +
+                    exception.GetType().Name + ": " + exception.Message);
             }
         }
 
@@ -1492,6 +1889,46 @@ namespace NextOpeningVisitors
                     "Could not attach 3D printer chip configuration to a new printer. " +
                     exception.GetType().Name + ": " + exception.Message);
             }
+        }
+    }
+
+    /// <summary>
+    /// Gates the vanilla MachinePrinter cycle closure so free-select feature printing can
+    /// replace vanilla for that tick without removing the callback from the invocation list.
+    /// 0.46D: nested DisplayClass27_0 Printer b__4 is the cycle body.
+    /// </summary>
+    [HarmonyPatch("MachinePrinter+<>c__DisplayClass27_0", "<Printer>b__4", MethodType.Normal)]
+
+    [HarmonyPatch(typeof(MachineryTabs), nameof(MachineryTabs.Select))]
+    internal static class PrinterLineTabSelectPatch
+    {
+        private static void Postfix()
+        {
+            try
+            {
+                PrinterChipConfigAdapter.SyncAllExtraLineChipPanels();
+            }
+            catch (Exception exception)
+            {
+                NextOpeningVisitorsMod.Log?.Warning(
+                    "Could not refresh extra printer line chip panels after a tab change. " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+    }
+
+    internal static class MachinePrinterNativeCycleSuppressPatch
+    {
+        private static bool Prefix(GameItem item, GameInventory parentInventory, SlotMarker slot, ref bool __state)
+        {
+            __state = PrinterChipConfigAdapter.TryHandlePrinterCyclePrefix(item, parentInventory, slot);
+            return __state;
+        }
+
+        private static void Postfix(GameItem item, bool __state)
+        {
+            if (__state)
+                PrinterChipConfigAdapter.AfterPrinterCyclePrefix(item);
         }
     }
 

@@ -126,3 +126,7 @@ PlayerStore.BeginDay()
 - [ ] 预测与真实 `EndNight() → BeginDay()` 后案值及调查一致。
 - [ ] 预测自身不生成夜间日志、派遣治安官或保存游戏。
 - [ ] 常用分辨率、UI 缩放和中英文长文本无裁切或错位。
+
+## 兼容说明（2026-12-14）
+
+已解锁王尔德「善后人 IV」时，夜间收尾按 35% + 1000 预测。详见 [案值预测兼容](crime-forecast-proficiency-wilde-compat.md)。

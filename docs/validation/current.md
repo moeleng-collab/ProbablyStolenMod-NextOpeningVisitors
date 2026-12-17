@@ -1,5 +1,50 @@
 # 当前验证记录
 
+## 2026-12-17 1.8.9 正式包（用户 t388u「帮我打包，我要上传到steam中」）
+
+版本从 **1.8.8** 升到 **1.8.9**。清单 ModVersion、Properties/AssemblyInfo.cs、初始化日志、README.md 与 docs/README.md 均为 1.8.9。清单 ID 仍为 nextopeningvisitors。未上传 Workshop，未提交或推送 Git。
+
+- python build.py：编译成功并安装到 Mods/NextOpeningVisitors/。构建、安装、两个发布目录和 ZIP 内 DLL 均为 713728 字节，SHA-256 114D021FF28588A365F5F89AB740BCCE94B79C329BCB90577436BC7E7D7013F4。
+- python run_tests.py：PASS: 6092 assertions。
+- python run_scan.py：Error none，Refused False，MethodsScanned 1827，Capabilities none，HardFlags 0，Findings 0。
+- ZIP：release/NextOpeningVisitors-1.8.9.zip，272996 字节，2026-12-17 13:25:14，SHA-256 DE1B8CB0379672548147808FA0CD1F01F38AA199CF6815B0410C345F3C2D2FC7，27 个文件，清单 1.8.9。25 张贴图与 1.8.8 正式包一致。
+- 正式发布目录：D:\steam\steamapps\common\Probably Stolen\release\NextOpeningVisitors。
+- 详见 docs/v1.8.9-update.md。
+## 2026-12-15 1.8.8 正式包（用户 t355u「帮我把模组制造商和经营有方都打一个正式包」）
+
+版本从 **1.8.7** 升到 **1.8.8**。清单 ModVersion、Properties/AssemblyInfo.cs（FileVersion 1.8.8.0、InformationalVersion 1.8.8、AssemblyVersion 1.8.8.0）、初始化日志 Initialized: Probably Managed / 经营有方 v1.8.8、README.md 与 docs/README.md 均为 1.8.8。清单 ID 仍为 nextopeningvisitors。未上传 Workshop，未提交或推送 Git，未改 Module Crafter。
+
+- 相对 1.8.7 正式包：双击上锁物资箱自动开锁扩展，没有对应实体钥匙卡时，可用存有该锁种次数的空白钥匙卡（已破解）hacked_blank_keycard 开箱，扣该锁种 1 次，卡保留。源码改动仅 LockedCrateAutoUnlockRules.cs、LockedCrateAutoUnlockAdapter.cs（及测试）。见 docs/v1.8.8-update.md。
+- 机器兼容废料打包材料仅有设计文档，src 中无实现，未列入更新说明。
+- 1.8.7 产物备份：release/backup-1.8.7-before-1.8.8/。
+- python build.py 编译成功并安装到 Mods/NextOpeningVisitors/。已安装清单 1.8.8，已安装 DLL 与构建一致。
+- python run_tests.py：PASS: 5928 assertions。
+- python run_scan.py：Error none，Refused False，MethodsScanned 1649，Capabilities none，HardFlags 0，Findings 0。
+- 打包：python analysis/pack-188.py（与 1.8.7 的 analysis/pack-187.py 同结构）。
+- 发布 DLL：648,704 字节，SHA-256 3bfc56a86310cd18da5c0651ac76a1d5665c8ba4e59a5eb4316555a067381daf。
+- 两处发布目录与 ZIP 逐文件哈希一致，各 27 个文件；与 1.8.7 相比只有清单与 DLL 不同，25 张贴图一致。
+- ZIP：release/NextOpeningVisitors-1.8.8.zip，255,535 字节，2026-12-15 17:41:19（Asia/Shanghai），SHA-256 6277d91c8e8f8cf43375d558f6136db84124f30056e550d5731458ed679c3d8e，根目录 NextOpeningVisitors/，27 个文件。
+- 玩家更新说明：release/NextOpeningVisitors-1.8.8-changelog.txt。工坊介绍草稿：release/NextOpeningVisitors-1.8.8-workshop-description-bbcode.txt。更新说明：docs/v1.8.8-update.md。
+- 游戏内验收：本次打包未进游戏；已破解空白钥匙卡扣次扩展仍为游戏内未验证。
+
+
+## 2026-12-14 1.8.7 正式包（用户 t344u「帮我打个正式包」）
+
+版本从 **1.8.6** 升到 **1.8.7**。清单 ModVersion、Properties/AssemblyInfo.cs（FileVersion 1.8.7.0、InformationalVersion 1.8.7、AssemblyVersion 1.8.7.0）、初始化日志 Initialized: Probably Managed / 经营有方 v1.8.7、README.md 与 docs/README.md 均为 1.8.7。清单 ID 仍为 nextopeningvisitors。未上传 Workshop，未提交或推送 Git。
+
+- 相对 1.8.6 正式包：杰克逊周三扩容上门；案值预测单独兼容熟练度系统与王尔德人脉拓展。见 docs/v1.8.7-update.md。
+- 1.8.6 产物备份：release/backup-1.8.6-before-1.8.7/。
+- 游戏正在运行（PID 15300，19:26:45 启动）。python build.py 编译成功，但复制到 Mods/NextOpeningVisitors/ 时失败：OSError [WinError 1224] 请求的操作无法在使用用户映射区域打开的文件上执行。改用 python build.py --no-install。已安装清单仍为 1.8.6，已安装 DLL 仍为 14:22:54 的开发构建（SHA-256 EECB21C1…16C5，初始化日志 v1.8.6）。
+- python run_tests.py：PASS: 5919 assertions。
+- python run_scan.py：Error none，Refused False，MethodsScanned 1635，Capabilities none，HardFlags 0，Findings 0。
+- 打包：python analysis/pack-187.py（与 1.8.6 的 analysis/pack-186.py 同结构）。
+- 发布 DLL：645,632 字节，SHA-256 aa115c0959d509552d894424539ff02dfa03ee3e877865c43bef3887236a711a。
+- 两处发布目录与 ZIP 逐文件哈希一致，各 27 个文件（清单、DLL、25 张 Textures/Items）；无 .bak、pdb、源码。
+- ZIP：release/NextOpeningVisitors-1.8.7.zip，254,569 字节，2026-12-14 20:46:54（Asia/Shanghai），SHA-256 770abcc572739a272519d8064117624b0fc6f0cce9c27754df4dfdfcca5807bb，根目录 NextOpeningVisitors/，27 个文件。
+- 玩家更新说明：release/NextOpeningVisitors-1.8.7-changelog.txt。工坊介绍草稿：release/NextOpeningVisitors-1.8.7-workshop-description-bbcode.txt。更新说明：docs/v1.8.7-update.md。
+- 游戏内验收：本次打包未进游戏。
+
+
 ## 2026-12-14 1.8.6 正式包（用户 t332u 要求重新升版本打包）
 
 版本从 **1.8.5** 升到 **1.8.6**。清单 ModVersion、Properties/AssemblyInfo.cs（FileVersion 1.8.6.0、InformationalVersion 1.8.6、AssemblyVersion 1.8.6.0）、初始化日志 Initialized: Probably Managed / 经营有方 v1.8.6、README.md 与 docs/README.md 均为 1.8.6。清单 ID 仍为 nextopeningvisitors。未上传 Workshop，未提交或推送 Git，未改 Module Crafter，未改官方反应堆升级窗口。

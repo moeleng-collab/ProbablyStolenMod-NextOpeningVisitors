@@ -1,6 +1,6 @@
 # NextOpeningVisitors 文档总索引
 
-- 当前清单版本：`1.8.6`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
+- 当前清单版本：`1.8.9`（清单 ID `nextopeningvisitors` 与 Workshop ID `3829299781` 保持不变；工坊上传由用户自行完成）
 - 目标游戏：《Probably Stolen》`0.46D`
 - 文档结构：按功能拆分当前事实，集中记录验证状态，保留历史版本快照
 

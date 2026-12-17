@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using NextOpeningVisitors;
 using NextOpeningVisitors.Tests;
@@ -10,6 +10,7 @@ internal static class RulesTests
     private static void Main()
     {
         TestAllSupportedVisitors();
+        TestThirdPartySameOpeningPullRules();
         TestUnrelatedVisitorsUntouched();
         TestBeforeOpeningAndAfterClosingBothUseNextOpening();
         TestStablePriorityOrder();
@@ -22,6 +23,7 @@ internal static class RulesTests
         TestTradePerksAndReadOnlyCases();
         TestNightFixerAndDecay();
         TestNightPerkOrderAndCap();
+        CrimeForecastCompatRulesTests.Run(Assert);
         TestAutomaticOfferDailyRules();
         TestAutomaticOfferPersistence();
         TestAutomaticAcceptanceRules();
@@ -44,6 +46,9 @@ internal static class RulesTests
         MakeshiftReactorRulesTests.Run(Assert);
         NutrifruitNudkaRulesTests.Run(Assert);
         ChemicalReactionSpeedRulesTests.Run(Assert);
+        JacksonWednesdayExpansionRulesTests.Run(Assert);
+        SeedGeneEditorRulesTests.Run(Assert);
+        CompactorFullPackAutoMoveRulesTests.Run(Assert);
         ChemistryGuideTextRulesTests.Run(Assert);
         ChemistryGuideLayoutRulesTests.Run(Assert);
         DebugLogRulesTests.Run(Assert);
@@ -127,6 +132,54 @@ internal static class RulesTests
             VisitorRules.ClearExtraExpeditedIds();
         }
         Assert(!VisitorRules.IsExpedited("fo_courier_beverage"), "Extra expedited IDs do not leak after clear");
+
+        // Third-party phone visits that never publish alias / never use QueueFuturClient
+        Assert(VisitorRules.IsExpedited("biondo_lm_pharma_mgr_buyer"), "Legal Medicine phone buyer is expedited");
+        Assert(VisitorRules.IsExpedited("biondo_id_stamp_buyer"), "Illegal Drug stamp phone buyer is expedited");
+        Assert(VisitorRules.IsExpedited("chip_slot_expansion.gabriel"), "Gabrielle phone visit is expedited");
+        Assert(VisitorRules.IsExpedited("chip_slot_expansion.gabriel_delivery"), "Gabrielle phone delivery is expedited");
+        // Non-Supplier aliases (Vista / Duke style) still work through SetExtraExpeditedIds
+        VisitorRules.SetExtraExpeditedIds(new[] { "chip_slot_expansion.upper_adult_vip", "chip_slot_expansion.duke_delivery" });
+        try
+        {
+            Assert(VisitorRules.IsExpedited("chip_slot_expansion.upper_adult_vip"), "Vista phone alias is expedited when discovered");
+            Assert(VisitorRules.IsExpedited("chip_slot_expansion.duke_delivery"), "Duke phone alias is expedited when discovered");
+            var vistaQueue = new List<string> { "ordinary", "chip_slot_expansion.upper_adult_vip", "tourist" };
+            Assert(VisitorRules.Prioritize(vistaQueue, value => value) == 1, "Vista phone visit is prioritized");
+            Assert(vistaQueue[0] == "chip_slot_expansion.upper_adult_vip", "Vista moves to front");
+        }
+        finally
+        {
+            VisitorRules.ClearExtraExpeditedIds();
+        }
+    }
+
+
+    private static void TestThirdPartySameOpeningPullRules()
+    {
+        const int day = 70;
+
+        Assert(VisitorRules.ShouldPullNextDayBooking(true, true, day, day + 1),
+            "morning + due tomorrow pulls");
+        Assert(!VisitorRules.ShouldPullNextDayBooking(true, false, day, day + 1),
+            "not morning does not pull");
+        Assert(!VisitorRules.ShouldPullNextDayBooking(true, true, day, day),
+            "already due today does not pull");
+        Assert(!VisitorRules.ShouldPullNextDayBooking(false, true, day, day + 1),
+            "disabled priority toggle does not pull");
+        Assert(!VisitorRules.ShouldPullNextDayBooking(true, true, day, day + 2),
+            "booking further out does not pull");
+        Assert(!VisitorRules.ShouldPullNextDayBooking(true, true, day, 0),
+            "zero/none due does not pull");
+        Assert(!VisitorRules.ShouldPullNextDayBooking(true, true, day, -1),
+            "negative due does not pull");
+
+        Assert(VisitorRules.ShouldAlsoPullLinkedNextDay(day + 1, day + 1, day),
+            "linked nextDay matching phone tomorrow is pulled");
+        Assert(!VisitorRules.ShouldAlsoPullLinkedNextDay(day + 1, day + 3, day),
+            "linked nextDay further out is left alone");
+        Assert(!VisitorRules.ShouldAlsoPullLinkedNextDay(day + 1, 0, day),
+            "missing linked nextDay is left alone");
     }
 
     private static void TestUnrelatedVisitorsUntouched()
@@ -262,6 +315,76 @@ internal static class RulesTests
         Assert(!thirdParty[aliasMerchant].CoolingDown, "third-party alias merchant reset succeeded");
         Assert(thirdParty[supplierWithoutAlias].CoolingDown, "alias-less Supplier was not reset with unknown appointments");
 
+        // Gabrielle (81625) is neither a Supplier nor aliased; only she is added by name.
+        const long gabrielle = 81625L;
+        const string gabrielleDialog = "chip_slot_expansion.gabrielle_phone";
+        Assert(CooldownResetRules.IsGabrielleContact(gabrielle, gabrielleDialog), "Gabrielle recognized by dialog id");
+        Assert(CooldownResetRules.IsGabrielleContact(1L, gabrielleDialog), "Gabrielle dialog id wins over number");
+        Assert(CooldownResetRules.IsGabrielleContact(gabrielle, ""), "Gabrielle number fallback when dialog id missing");
+        Assert(CooldownResetRules.IsGabrielleContact(gabrielle, null), "Gabrielle number fallback when dialog id null");
+        Assert(!CooldownResetRules.IsGabrielleContact(gabrielle, "some_other_phone"), "same number with another dialog id is not Gabrielle");
+        Assert(!CooldownResetRules.IsGabrielleContact(9003L, null), "other number without dialog id is not Gabrielle");
+        Assert(CooldownResetRules.IsGabrielleBookingPending("73"), "Gabrielle phoneDay above 0 is a pending booking");
+        Assert(CooldownResetRules.IsGabrielleBookingPending(" 73 "), "Gabrielle phoneDay trimmed");
+        Assert(!CooldownResetRules.IsGabrielleBookingPending("0"), "Gabrielle phoneDay 0 is not pending");
+        Assert(!CooldownResetRules.IsGabrielleBookingPending(""), "empty Gabrielle phoneDay is not pending");
+        Assert(!CooldownResetRules.IsGabrielleBookingPending(null), "missing Gabrielle phoneDay is not pending");
+        Assert(!CooldownResetRules.IsGabrielleBookingPending("abc"), "non-numeric Gabrielle phoneDay is not pending");
+
+        var gabrielleContacts = new Dictionary<long, FakeContact>
+        {
+            { gabrielle, new FakeContact { DialogFuncId = gabrielleDialog, CoolingDown = true } },
+            { nonMerchant, new FakeContact { CoolingDown = true } },
+            { supplierWithoutAlias, new FakeContact { Merchant = true, CoolingDown = true } }
+        };
+        var traces = new List<string>();
+        pending.Clear();
+        pending.Add("unrelatedVisitor");
+        result = CooldownResetRules.ResetCooldowns(
+            gabrielleContacts, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => { contact.CoolingDown = false; contact.ResetCount++; },
+            contact => contact.DialogFuncId, false, traces.Add);
+        Assert(result.ResetCount == 1 && result.SkippedCount == 1,
+            "Gabrielle resets with a non-empty future queue while alias-less Supplier stays protected");
+        Assert(!gabrielleContacts[gabrielle].CoolingDown && gabrielleContacts[gabrielle].ResetCount == 1,
+            "cooling Gabrielle without booking is cleared");
+        Assert(gabrielleContacts[nonMerchant].CoolingDown, "other non-merchant without alias still untouched");
+        Assert(gabrielleContacts[supplierWithoutAlias].CoolingDown, "alias-less Supplier still protected by unknown mapping");
+        Assert(gabrielleContacts[gabrielle].Aliases == null, "Gabrielle aliases are not added");
+        Assert(traces.Exists(line => line.Contains("Gabrielle cooldown cleared")), "Gabrielle clear is traced");
+
+        gabrielleContacts[gabrielle].CoolingDown = true;
+        result = CooldownResetRules.ResetCooldowns(
+            gabrielleContacts, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => { contact.CoolingDown = false; contact.ResetCount++; },
+            contact => contact.DialogFuncId, true, traces.Add);
+        Assert(result.ResetCount == 1 && result.SkippedCount == 1,
+            "Gabrielle with a booked visit is still cleared");
+        Assert(!gabrielleContacts[gabrielle].CoolingDown && gabrielleContacts[gabrielle].ResetCount == 2,
+            "Gabrielle cooldown is cleared even while her booked visit is pending");
+
+        pending.Clear();
+        gabrielleContacts[gabrielle].CoolingDown = false;
+        result = CooldownResetRules.ResetCooldowns(
+            gabrielleContacts, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => contact.ResetCount++,
+            contact => contact.DialogFuncId, false, null);
+        Assert(gabrielleContacts[gabrielle].ResetCount == 2, "ready Gabrielle is not reset again");
+
+        gabrielleContacts[gabrielle].CoolingDown = true;
+        pending.Add("unrelatedVisitor");
+        result = CooldownResetRules.ResetCooldowns(
+            gabrielleContacts, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => { contact.CoolingDown = false; contact.ResetCount++; });
+        Assert(gabrielleContacts[gabrielle].CoolingDown && gabrielleContacts[gabrielle].ResetCount == 2,
+            "legacy overload without dialog reader keeps previous behavior for Gabrielle");
+
+        gabrielleContacts[gabrielle].DialogFuncId = "some_other_phone";
+        result = CooldownResetRules.ResetCooldowns(
+            gabrielleContacts, pending, contact => contact.CoolingDown, contact => contact.Merchant,
+            contact => contact.Aliases, contact => { contact.CoolingDown = false; contact.ResetCount++; },
+            contact => contact.DialogFuncId, false, null);
+        Assert(gabrielleContacts[gabrielle].CoolingDown, "number 81625 with another dialog id is not cleared");
         var ids = new List<string> { "courrierRedImp", "ordinary", "courrierRedImpFree", "wanted4Normal", "courrierRedImp", "ordinaryB", "wanted4Normal" };
         var days = new List<int> { 2, 7, 1, 2, 1, 3, 1 };
         int removed = VisitorRules.RemoveDuplicateAppointments(ids, days);
@@ -823,7 +946,7 @@ internal static class RulesTests
 
     private static void TestFeatureSettingsState()
     {
-        Assert(FeatureCatalog.All.Length == 29, "Every optional mod feature and the debug logging toggle has an independent setting");
+        Assert(FeatureCatalog.All.Length == 32, "Every optional mod feature and the debug logging toggle has an independent setting");
         Assert((int)ModFeature.AmmoManufacturing == 15 && AmmoManufacturingRules.FeatureId == 15,
             "Ammo manufacturing uses the unused feature id 15");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AmmoManufacturing) >= 0,
@@ -858,6 +981,9 @@ internal static class RulesTests
         Assert((int)ModFeature.MakeshiftReactorEnhancements == 28 &&
                 Array.IndexOf(FeatureCatalog.All, ModFeature.MakeshiftReactorEnhancements) >= 0,
                 "Makeshift reactor enhancements uses feature id 28 and has an independent toggle");
+        Assert((int)ModFeature.JacksonWednesdayExpansion == 32 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.JacksonWednesdayExpansion) >= 0,
+            "Jackson Wednesday expansion uses feature id 32 and has an independent toggle");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AppointmentDeduplication) < 0,
             "Appointment deduplication is always enabled instead of optional");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.PhoneDialogueText) < 0,
@@ -902,7 +1028,8 @@ internal static class RulesTests
             ModFeature.DebugLogging,
             ModFeature.MakeshiftReactorEnhancements,
             ModFeature.NutrifruitNudkaBrewing,
-            ModFeature.ChemicalReactionSpeed
+            ModFeature.ChemicalReactionSpeed,
+            ModFeature.JacksonWednesdayExpansion
         };
         foreach (string locale in locales)
         {
@@ -1018,8 +1145,8 @@ internal static class RulesTests
         foreach (ModFeature feature in FeatureCatalog.All) allDisabled &= !state.IsEnabled(feature);
         Assert(allDisabled && !state.IsEnabled(ModFeature.AmmoManufacturing),
             "Disable-all updates every feature, including ammo manufacturing");
-        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31",
-            "Disable-all serializes every toggleable feature id, including 16 through 29 and 31 (30 unused)");
+        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31,32,33,34",
+            "Disable-all serializes every toggleable feature id, including 16 through 29, 31 through 34 (30 unused)");
         Assert(FeatureSettingsState.TryDeserialize(state.Serialize(), out restored), "Disable-all serializes");
         bool restoredDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) restoredDisabled &= !restored.IsEnabled(feature);
@@ -1113,6 +1240,11 @@ internal static class RulesTests
         }
         Assert(GlobalFeatureSettings.Key(ModFeature.AmmoManufacturing) == "feature.AmmoManufacturing.v2",
             "Retired ammo manufacturing uses a new config key so old true values do not carry over");
+        Assert((int)ModFeature.SeedGeneEditor == 33 &&
+            Array.IndexOf(FeatureCatalog.All, ModFeature.SeedGeneEditor) >= 0,
+            "Seed gene editor uses feature id 33 and has an independent toggle");
+        Assert(!GlobalFeatureSettings.DefaultEnabled(ModFeature.SeedGeneEditor),
+            "SeedGeneEditor defaults off");
         Assert(!GlobalFeatureSettings.DefaultEnabled(ModFeature.AmmoManufacturing),
             "Ammo manufacturing defaults off after vanilla Ammo Reloading Press");
         Assert(!GlobalFeatureSettings.Read(store, ModFeature.AmmoManufacturing),
@@ -1297,6 +1429,7 @@ internal static class RulesTests
     {
         internal bool Merchant;
         internal string[]? Aliases;
+        internal string? DialogFuncId;
         internal bool CoolingDown;
         internal int ResetCount;
     }
@@ -1307,3 +1440,4 @@ internal static class RulesTests
         if (!condition) throw new InvalidOperationException("FAIL: " + name);
     }
 }
+

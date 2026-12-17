@@ -18,7 +18,8 @@ namespace NextOpeningVisitors
                 ModFeature.VisitorPriority,
                 ModFeature.PhoneCooldownReset,
                 ModFeature.AutomaticEvidenceCleanup,
-                ModFeature.CommissaryNightAccess
+                ModFeature.CommissaryNightAccess,
+                ModFeature.JacksonWednesdayExpansion
             }),
             ("ui.groupForecasts", new[]
             {
@@ -48,7 +49,9 @@ namespace NextOpeningVisitors
                 ModFeature.LockedCrateAutoUnlock,
                 ModFeature.MakeshiftReactorEnhancements,
                 ModFeature.NutrifruitNudkaBrewing,
-                ModFeature.ChemicalReactionSpeed
+                ModFeature.ChemicalReactionSpeed,
+                ModFeature.SeedGeneEditor,
+                ModFeature.CompactorFullPackAutoMove
             }),
             ("ui.groupTrade", new[]
             {
@@ -299,6 +302,12 @@ namespace NextOpeningVisitors
                     break;
                 case ModFeature.ChemicalReactionSpeed:
                     ChemicalReactionSpeedAdapter.Apply(IsEnabled(feature));
+                    break;
+                case ModFeature.JacksonWednesdayExpansion:
+                    JacksonWednesdayExpansionAdapter.Apply(IsEnabled(feature));
+                    break;
+                case ModFeature.SeedGeneEditor:
+                    SeedGeneEditorAdapter.Apply(IsEnabled(feature));
                     break;
             }
         }

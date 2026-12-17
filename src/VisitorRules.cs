@@ -25,7 +25,29 @@ namespace NextOpeningVisitors
         };
 
         /// <summary>
-        /// Extra appointment IDs discovered from official Supplier phone contacts
+        /// Phone-booked visit IDs from known third-party mods that register a
+        /// StorePhoneClient but never publish alias and never call QueueFuturClient.
+        /// They schedule via private day flags and AddClient during GenerateClient,
+        /// which runs before HandleFutureClientQueue Postfix, so listing them here
+        /// still lets prioritization move them to the front of that morning's stack.
+        /// Same-opening arrival also needs their private next-day flags pulled in a
+        /// GenerateClient Prefix when called during MORNING (see
+        /// ThirdPartyPhoneBookingPullAdapter). Delay normalization on the future
+        /// queue does not apply (they are not in that queue).
+        /// </summary>
+        private static readonly HashSet<string> ThirdPartyPhoneVisitIds = new HashSet<string>(StringComparer.Ordinal)
+        {
+            // Legal Medicine Expansion — Victoria / Pharma Manager phone wholesale
+            "biondo_lm_pharma_mgr_buyer",
+            // Illegal Drug Expansion — Stamp Enthusiast phone buy
+            "biondo_id_stamp_buyer",
+            // Gabrielle's Workshop — phone in-person visit and courier delivery
+            "chip_slot_expansion.gabriel",
+            "chip_slot_expansion.gabriel_delivery"
+        };
+
+        /// <summary>
+        /// Extra appointment IDs discovered from official phone contacts
         /// (their <c>alias</c> lists). Cleared/replaced per queue-processing pass.
         /// </summary>
         private static HashSet<string> _extraExpeditedIds =
@@ -51,6 +73,7 @@ namespace NextOpeningVisitors
         {
             if (identifier == null) return false;
             if (BuiltInExpeditedClientIds.Contains(identifier)) return true;
+            if (ThirdPartyPhoneVisitIds.Contains(identifier)) return true;
             return _extraExpeditedIds.Contains(identifier);
         }
 
@@ -124,6 +147,38 @@ namespace NextOpeningVisitors
                 changed++;
             }
             return changed;
+        }
+
+
+        /// <summary>
+        /// Third-party phone bookings that store a private "tomorrow" day flag.
+        /// When the player calls before raising the shutter (MORNING), pull a booking
+        /// whose due day is exactly tomorrow so the visitor joins this opening.
+        /// Bookings further out, already-due days, and non-morning calls are left alone.
+        /// </summary>
+        internal static bool ShouldPullNextDayBooking(
+            bool priorityEnabled,
+            bool isMorning,
+            int currentDay,
+            int dueDay)
+        {
+            if (!priorityEnabled || !isMorning) return false;
+            if (dueDay <= 0) return false;
+            return dueDay == currentDay + 1;
+        }
+
+        /// <summary>
+        /// Gabrielle's Workshop also writes <c>gabriel.nextDay</c> for some phone bookings,
+        /// but that key is shared with non-phone scheduled visits. Only advance it when it
+        /// still equals the phone booking's tomorrow value.
+        /// </summary>
+        internal static bool ShouldAlsoPullLinkedNextDay(
+            int phoneDayDue,
+            int linkedNextDay,
+            int currentDay)
+        {
+            if (phoneDayDue <= 0 || linkedNextDay <= 0) return false;
+            return phoneDayDue == currentDay + 1 && linkedNextDay == phoneDayDue;
         }
 
         internal static int Prioritize<T>(List<T> queue, Func<T, string?> getIdentifier)

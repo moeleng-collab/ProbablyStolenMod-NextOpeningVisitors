@@ -115,3 +115,7 @@
 ## 本轮新增开关：化学反应加速（源码已实现，尚未游戏内验收）
 
 - `ModFeature.ChemicalReactionSpeed`（id 31，跳过已删除对话跳过的 30；齿轮「物品与制造」，默认开启；中文「化学反应加速（10倍）」，配置键 `feature.ChemicalReactionSpeed`）：制药所需的液体化学反应（酸碱中和、蛋白质沉淀、加热板萃取／合成等 15 种）10 倍速（用户 t270u 从 2 倍改为 10 倍）；过热分解、沸腾、氯消毒保持原版。关闭即原版速度。规格见 [化学反应加速](chemical-reaction-speed.md) 与 [技术手册](../technical/chemical-reaction-speed.md)。
+
+## 本轮新增开关：杰克逊周三扩容上门（源码已实现，尚未游戏内验收）
+
+- `ModFeature.JacksonWednesdayExpansion`（id 32，齿轮「访客与电话」，默认开启；中文「杰克逊周三扩容上门」，配置键 `feature.JacksonWednesdayExpansion`）：在解锁周一特供（`JACKSON_SPECIAL_STOCK`）之前，每周三固定上门出售各一件储藏区（扩建）与机器区（扩建），不检测现金与持有数量；解锁后恢复原版。规格见 [杰克逊周三扩容上门](jackson-wednesday-expansion.md) 与 [技术手册](../technical/jackson-wednesday-expansion.md)。

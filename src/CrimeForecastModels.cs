@@ -17,6 +17,8 @@ namespace NextOpeningVisitors
         internal bool IsStolen;
         internal int StolenHeat;
         internal TradeContrabandKind ContrabandKind;
+        /// <summary>True when the item matches Proficiency weapon category (for 威慑).</summary>
+        internal bool MatchesWeaponCategory;
     }
 
     internal sealed class TradeForecastInput
@@ -29,6 +31,12 @@ namespace NextOpeningVisitors
         internal bool LowerLevelTightLips;
         internal bool Intimidating;
         internal bool Blabbermouth;
+        /// <summary>Proficiency 洗白 percent (0 = inactive). Already clamped by adapter optional.</summary>
+        internal int ProficiencyWhitewashPercent;
+        /// <summary>Proficiency 打点 percent = rank*4 (0 = inactive).</summary>
+        internal int ProficiencySmuggleLinePercent;
+        /// <summary>Proficiency 威慑 percent = rank*4 (0 = inactive).</summary>
+        internal int ProficiencyWeaponLinePercent;
     }
 
     internal sealed class TradeForecastResult
@@ -46,6 +54,8 @@ namespace NextOpeningVisitors
         internal IList<int> CurrentCrimeAmounts = new List<int>();
         internal bool UseFixer;
         internal int FixerTier = 1;
+        /// <summary>When true with UseFixer, apply Wilde Network fixer IV (35% then -1000) instead of tiers 1–3.</summary>
+        internal bool UseWildFixer4;
         internal bool SecTrusted;
         internal bool SecPriority;
         internal bool SecWatchlist;
@@ -66,3 +76,4 @@ namespace NextOpeningVisitors
         internal List<int> AfterDecayAmounts = new List<int>();
     }
 }
+

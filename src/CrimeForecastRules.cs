@@ -25,15 +25,24 @@ namespace NextOpeningVisitors
                     {
                         int value = MultiplyAndRound(item.NegotiatedValue, item.StolenHeat / 100f);
                         value = ApplyFactionModifier(value, input.ClientFaction, input.LowerLevelTightLips);
-                        value = ApplyStartingPerks(value, input.Intimidating, input.Blabbermouth);
+                        value = ApplyTradeCompatAndPerks(
+                            value,
+                            SecData.FENCING,
+                            input,
+                            item.MatchesWeaponCategory);
                         AddCrime(result.CrimeIncreases, SecData.FENCING, value);
                     }
 
                     if (item.ContrabandKind != TradeContrabandKind.None)
                     {
+                        string crimeId = GetContrabandCrimeId(item.ContrabandKind);
                         int value = ApplyFactionModifier(item.NegotiatedValue, input.ClientFaction, input.LowerLevelTightLips);
-                        value = ApplyStartingPerks(value, input.Intimidating, input.Blabbermouth);
-                        AddCrime(result.CrimeIncreases, GetContrabandCrimeId(item.ContrabandKind), value);
+                        value = ApplyTradeCompatAndPerks(
+                            value,
+                            crimeId,
+                            input,
+                            item.MatchesWeaponCategory);
+                        AddCrime(result.CrimeIncreases, crimeId, value);
                     }
                 }
             }
@@ -57,9 +66,17 @@ namespace NextOpeningVisitors
                     int amount = current;
                     if (input.UseFixer)
                     {
-                        if (amount > 0) amount -= (int)(amount * percent);
-                        else amount = 0;
-                        amount -= flat;
+                        if (input.UseWildFixer4)
+                        {
+                            amount = CrimeForecastCompatRules.ApplyWildFixer4(amount);
+                        }
+                        else
+                        {
+                            if (amount > 0) amount -= (int)(amount * percent);
+                            else amount = 0;
+                            amount -= flat;
+                            amount = Math.Max(0, amount);
+                        }
                     }
                     afterFixer.Add(Math.Max(0, amount));
                 }
@@ -112,6 +129,22 @@ namespace NextOpeningVisitors
             return (int)Math.Round(value * multiplier);
         }
 
+        private static int ApplyTradeCompatAndPerks(
+            int value,
+            string crimeId,
+            TradeForecastInput input,
+            bool matchesWeaponCategory)
+        {
+            value = CrimeForecastCompatRules.ApplyProficiencyTradeReductions(
+                value,
+                crimeId,
+                input.ProficiencyWhitewashPercent,
+                input.ProficiencySmuggleLinePercent,
+                input.ProficiencyWeaponLinePercent,
+                matchesWeaponCategory);
+            return ApplyStartingPerks(value, input.Intimidating, input.Blabbermouth);
+        }
+
         private static int ApplyFactionModifier(int value, string faction, bool tightLips)
         {
             switch (faction)
@@ -159,3 +192,5 @@ namespace NextOpeningVisitors
         }
     }
 }
+
+

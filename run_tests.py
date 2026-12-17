@@ -17,6 +17,7 @@ args.extend([
     str(project / "src" / "PhoneDialogueTextRules.cs"),
     str(project / "src" / "CrimeForecastModels.cs"),
     str(project / "src" / "CrimeForecastRules.cs"),
+    str(project / "src" / "CrimeForecastCompatRules.cs"),
     str(project / "src" / "AutoEvidenceCallState.cs"),
     str(project / "src" / "CrimeForecastLocalization.cs"),
     str(project / "src" / "DemandHighlightRules.cs"),
@@ -60,6 +61,10 @@ args.extend([
     str(project / "src" / "MakeshiftReactorLocalization.cs"),
     str(project / "src" / "NutrifruitNudkaRules.cs"),
     str(project / "src" / "ChemicalReactionSpeedRules.cs"),
+    str(project / "src" / "JacksonWednesdayExpansionRules.cs"),
+    str(project / "src" / "SeedGeneEditorRules.cs"),
+    str(project / "src" / "SeedGeneEditorLocalization.cs"),
+    str(project / "src" / "CompactorFullPackAutoMoveRules.cs"),
     str(project / "src" / "ChemistryGuideTextRules.cs"),
     str(project / "src" / "ChemistryGuideLayoutRules.cs"),
 
@@ -82,8 +87,12 @@ args.extend([
     str(tests / "MakeshiftReactorRulesTests.cs"),
     str(tests / "NutrifruitNudkaRulesTests.cs"),
     str(tests / "ChemicalReactionSpeedRulesTests.cs"),
+    str(tests / "JacksonWednesdayExpansionRulesTests.cs"),
+    str(tests / "SeedGeneEditorRulesTests.cs"),
+    str(tests / "CompactorFullPackAutoMoveRulesTests.cs"),
     str(tests / "ChemistryGuideTextRulesTests.cs"),
     str(tests / "ChemistryGuideLayoutRulesTests.cs"),
+    str(tests / "CrimeForecastCompatRulesTests.cs"),
     str(tests / "RulesTests.cs"),
 ])
 # Windows caps a process command line at 32767 characters; the reference pack has 260+ DLLs.
