@@ -40,7 +40,8 @@ namespace NextOpeningVisitors
         ChemicalReactionSpeed = 31,
         JacksonWednesdayExpansion = 32,
         SeedGeneEditor = 33,
-        CompactorFullPackAutoMove = 34
+        CompactorFullPackAutoMove = 34,
+        AdvancedChemist = 35
     }
 
     internal static class FeatureCatalog
@@ -78,7 +79,8 @@ namespace NextOpeningVisitors
             ModFeature.ChemicalReactionSpeed,
             ModFeature.JacksonWednesdayExpansion,
             ModFeature.SeedGeneEditor,
-            ModFeature.CompactorFullPackAutoMove
+            ModFeature.CompactorFullPackAutoMove,
+            ModFeature.AdvancedChemist
         };
 
         internal static string Label(ModFeature feature, string localeCode)

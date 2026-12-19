@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace NextOpeningVisitors
 {
-    internal static class PrinterChipConfigUI
+    internal static partial class PrinterChipConfigUI
     {
         private const string WindowId = "nextopeningvisitors.printer_chip_config";
         private const string CloneName = "NOI_PrinterChipConfigPanel";
@@ -35,6 +35,7 @@ namespace NextOpeningVisitors
         internal static void ResetSession()
         {
             _closing = false;
+            PrinterChipConfigAdapter.InvalidateRowCache("reset-session");
             _suppressOfficialHideHook = false;
             try
             {
@@ -55,7 +56,10 @@ namespace NextOpeningVisitors
         internal static void SetEnabled(bool enabled)
         {
             if (!enabled)
+            {
                 CloseWindow();
+                PrinterChipConfigAdapter.InvalidateRowCache("feature-disabled");
+            }
         }
 
         internal static void RefreshIfOpen()
@@ -66,7 +70,15 @@ namespace NextOpeningVisitors
                 return;
             GameItem printer = _printer;
             CloseWindow();
-            Open(printer);
+            _preserveSelectedTab = true;
+            try
+            {
+                Open(printer);
+            }
+            finally
+            {
+                _preserveSelectedTab = false;
+            }
         }
 
         internal static void Open(GameItem printer)
@@ -77,6 +89,12 @@ namespace NextOpeningVisitors
                 return;
 
             CloseWindow();
+            if (!_preserveSelectedTab)
+            {
+                _selectedTab = PrinterChipConfigTabRules.AllTabId;
+                // 2026-12-19 perf: a real (re)open recomputes rows; a rebuild that keeps the tab may reuse the cache.
+                PrinterChipConfigAdapter.InvalidateRowCache("panel-open");
+            }
             _printer = printer;
             _locale = PrinterChipConfigLocalization.CurrentLocale();
             if (TryOpenOfficialPanel())
@@ -147,12 +165,17 @@ namespace NextOpeningVisitors
 
                 _officialPanel = clone;
                 _officialLayout = layout;
+                _officialRowPrefab = manager.ChemFinishElementPrefab;
                 WireChromeButtons(clone, layout);
-                FillOfficialRows(manager.ChemFinishElementPrefab, layout);
+                TabContext tabContext = FillOfficialRows(manager.ChemFinishElementPrefab, layout);
+                _openTabContext = tabContext;
+                _openTabPath = "official";
                 clone.SetActive(true);
                 // Lay out card text width/height only once the clone is active, so rects,
                 // TMP preferred sizes and the Select button edge are final.
                 LayoutOfficialRows(layout);
+                // 2026-12-19 tabs: fixed bar under the title; the list is pushed down below it.
+                LayoutOfficialTabBar(clone, layout, tabContext);
                 // Apply after SetActive so TMPLocalizer.Start/RefreshString cannot
                 // overwrite the clone title with the official chem-finisher name.
                 SetHeaderTitle(clone, layout, OfficialPrinterTitle());
@@ -168,11 +191,18 @@ namespace NextOpeningVisitors
             }
         }
 
-        private static void FillOfficialRows(GameObject prefab, Transform layout)
+        private static TabContext FillOfficialRows(GameObject prefab, Transform layout)
         {
             ClearLayout(layout);
             OurElements.Clear();
-            var rows = PrinterChipConfigAdapter.VisibleRowInfo(_locale);
+            TabContext context = BuildTabContext("official");
+            FillOfficialRowCards(prefab, layout, context);
+            return context;
+        }
+
+        private static void FillOfficialRowCards(GameObject prefab, Transform layout, TabContext context)
+        {
+            var rows = context.AllRows;
             if (rows.Count == 0)
             {
                 ChemFinishElement? empty = CreateOfficialRow(
@@ -189,9 +219,10 @@ namespace NextOpeningVisitors
                 return;
             }
 
-            for (int i = 0; i < rows.Count; i++)
+            List<PrinterChipRowInfo> visible = RowsForSelectedTab(context);
+            for (int i = 0; i < visible.Count; i++)
             {
-                PrinterChipRowInfo row = rows[i];
+                PrinterChipRowInfo row = visible[i];
                 string volume = FirstNonEmpty(row.CountLine, row.MaterialsLine);
                 string detail = RemainingDetail(row, volume);
                 CreateOfficialRow(prefab, layout, row.Key, row.Title, volume, detail);
@@ -424,7 +455,9 @@ namespace NextOpeningVisitors
                 string title = PrinterChipConfigLocalization.WindowTitle(_locale);
                 PixelWindow window = new PixelWindow(true, title, WindowStyle.Machinery);
                 window.closeCallback = CloseWindow;
-                window.Attach(BuildMachineryContent());
+                PixelElement machineryContent = BuildMachineryContent();
+                _machineryList = machineryContent as MachineryStack;
+                window.Attach(machineryContent);
                 window.Validate();
                 window.Center();
                 window.Show();
@@ -448,13 +481,24 @@ namespace NextOpeningVisitors
             list.SetMainAlign(MachineryStack.Align.Start);
             list.ResizePixels(ListWidth, 0);
 
-            var rows = PrinterChipConfigAdapter.VisibleRowInfo(_locale);
+            TabContext context = BuildTabContext("machinery");
+            _openTabContext = context;
+            _openTabPath = "machinery";
+            _machineryRows.Clear();
+            var rows = context.AllRows;
             if (rows.Count == 0)
             {
                 list.Add(MakeText(PrinterChipConfigLocalization.EmptyHint(_locale)));
                 return list;
             }
+            AddMachineryTabs(list, context);
+            rows = RowsForSelectedTab(context);
+            AddMachineryRows(list, rows);
+            return list;
+        }
 
+        private static void AddMachineryRows(MachineryStack list, List<PrinterChipRowInfo> rows)
+        {
             // Leave room for the Select button (forced to 75 wide) plus the horizontal stack
             // gap (4) and a 20 pixel gap, so wrapped detail text stops 20 px before the button.
             int textWidth = Math.Max(120, ListWidth - MachinerySelectWidth - MachineryStackGap - (int)SelectButtonGap);
@@ -487,9 +531,8 @@ namespace NextOpeningVisitors
                 line.SetStretch(details);
                 line.ResizePixels(ListWidth, 0);
                 list.Add(line);
+                _machineryRows.Add(line);
             }
-
-            return list;
         }
 
         private static MachineryText MakeText(string text)
@@ -531,7 +574,12 @@ namespace NextOpeningVisitors
                 .SetDraggable(true)
                 .SetCloseOnEscape(true);
 
-            var rows = PrinterChipConfigAdapter.VisibleRowInfo(_locale);
+            TabContext context = BuildTabContext("fallback");
+            _openTabContext = context;
+            _openTabPath = "fallback";
+            _fallbackRows.Clear();
+            _fallbackTabs.Clear();
+            var rows = context.AllRows;
             if (rows.Count == 0)
             {
                 builder.AddLabel(PrinterChipConfigLocalization.EmptyHint(_locale), "emptyHint");
@@ -539,11 +587,15 @@ namespace NextOpeningVisitors
             }
             else
             {
+                AddFallbackTabs(builder, context);
+                // 2026-12-19 perf: CustomUI cannot remove single rows, so every row is built once
+                // and tab switches only show or hide rows.
                 builder.BeginScroll(360f);
                 for (int i = 0; i < rows.Count; i++)
                 {
                     PrinterChipRowInfo row = rows[i];
                     string prefix = "row" + i + ".";
+                    var rowElements = new List<CustomUIElement>();
                     builder.AddHeader(row.Title, prefix + "title");
                     if (!string.IsNullOrEmpty(row.CountLine))
                         builder.AddLabel(row.CountLine, prefix + "count");
@@ -564,8 +616,16 @@ namespace NextOpeningVisitors
                     ApplyFallbackLabelWrap(window, prefix + "materials", 500f, 56f);
                     ApplyFallbackLabelWrap(window, prefix + "modules", 500f, 40f);
                     window.Get(prefix + "select")?.SetPreferredSize(160f, 32f);
+                    foreach (string suffix in new[] { "title", "count", "materials", "modules", "select", "sep" })
+                    {
+                        CustomUIElement? element = window.Get(prefix + suffix);
+                        if (element != null)
+                            rowElements.Add(element);
+                    }
+                    _fallbackRows.Add(new FallbackRow(row, rowElements));
                 }
                 builder.End();
+                ApplyFallbackTabVisibility(context);
             }
 
             AppraisalAssistantUI.ApplyItemFontToWindow(window, _locale);
@@ -602,6 +662,8 @@ namespace NextOpeningVisitors
             finally
             {
                 _closing = false;
+                ClearTabSwitchState();
+                PrinterChipConfigAdapter.InvalidateRowCache("panel-closed");
             }
         }
 
@@ -610,8 +672,10 @@ namespace NextOpeningVisitors
             GameObject? panel = _officialPanel;
             _officialPanel = null;
             _officialLayout = null;
+            _officialRowPrefab = null;
             OurElements.Clear();
             RowBaselines.Clear();
+            ScrollBaselines.Clear();
             if (panel == null)
                 return;
             try
@@ -630,6 +694,7 @@ namespace NextOpeningVisitors
         {
             PixelWindow? window = _machineryWindow;
             _machineryWindow = null;
+            _machineryList = null;
             if (window == null)
                 return;
             try
@@ -853,13 +918,14 @@ namespace NextOpeningVisitors
 
     internal readonly struct PrinterChipRowInfo
     {
-        internal PrinterChipRowInfo(string key, string title, string? countLine, string? materialsLine, string? modulesLine)
+        internal PrinterChipRowInfo(string key, string title, string? countLine, string? materialsLine, string? modulesLine, string[]? outputTypes = null)
         {
             Key = key;
             Title = title;
             CountLine = countLine;
             MaterialsLine = materialsLine;
             ModulesLine = modulesLine;
+            OutputTypes = outputTypes ?? new string[0];
         }
 
         internal string Key { get; }
@@ -867,6 +933,8 @@ namespace NextOpeningVisitors
         internal string? CountLine { get; }
         internal string? MaterialsLine { get; }
         internal string? ModulesLine { get; }
+        /// <summary>Raw tooltip types of the output item (GameItem.GetGameItemType), 2026-12-19 tabs.</summary>
+        internal string[] OutputTypes { get; }
     }
 
     [HarmonyPatch(typeof(ChemFinishElement), nameof(ChemFinishElement.OnButtonClick))]

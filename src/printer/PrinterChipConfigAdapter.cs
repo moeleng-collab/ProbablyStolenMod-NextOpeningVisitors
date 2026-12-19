@@ -184,6 +184,8 @@ namespace NextOpeningVisitors
                 catch { n = -1; }
                 DebugLog.Log(() => "[printer-chip] memory-changed chip=" + chip.identifier + " recipes=" + n);
             }
+            // 2026-12-19 perf: scan/delete can change the recipe memory while the list cache is held.
+            InvalidateRowCache("programmable-memory-changed");
             EnsureUiModeSynced();
         }
 
@@ -337,19 +339,66 @@ namespace NextOpeningVisitors
             return true;
         }
 
+        // 2026-12-19 perf: row info (including output types) cached while the config panel is open,
+        // so switching tabs does not spawn temporary items again.
+        private static List<PrinterChipRowInfo>? _rowCache;
+        private static string? _rowCacheLocale;
+        private static string? _rowCacheMemory;
+        private static bool _rowCacheValid;
+
+        internal static void InvalidateRowCache(string reason)
+        {
+            bool had = _rowCacheValid;
+            _rowCacheValid = false;
+            _rowCache = null;
+            _rowCacheLocale = null;
+            _rowCacheMemory = null;
+            if (had)
+                DebugLog.Log(() => "[printer-chip] row-cache invalidated reason=" + reason);
+        }
+
+        private static string MemorySignature(List<string> memory)
+        {
+            return memory == null ? "" : string.Join("\u001f", memory);
+        }
+
+        /// <summary>Locale and scan-memory signature the cached rows were built from.</summary>
+        internal static string RowCacheState(string locale)
+        {
+            CollectProgrammableScanState(out _, out _, out List<string> memory);
+            return (locale ?? "") + "\u001e" + MemorySignature(memory) + "\u001e" + (_rowCacheValid ? "valid" : "invalid");
+        }
+
         internal static List<PrinterChipRowInfo> VisibleRowInfo(string locale)
         {
             CollectProgrammableScanState(out _, out _, out List<string> memory);
+            string signature = MemorySignature(memory);
+            if (_rowCacheValid && _rowCache != null &&
+                string.Equals(_rowCacheLocale, locale, StringComparison.Ordinal) &&
+                string.Equals(_rowCacheMemory, signature, StringComparison.Ordinal))
+            {
+                var cached = new List<PrinterChipRowInfo>(_rowCache);
+                DebugLog.Log(() => "[printer-chip] row-cache hit rows=" + cached.Count);
+                return cached;
+            }
+
             var rows = new List<PrinterChipRowInfo>();
             // Free-select UI: scanned programmable memory only. Do not union historical
             // UnlockedKeys (old drag-register bank), or the list can show chips the
             // programmable window does not (t308u: extra printer_chip_pistol / Liberator).
+            // 2026-12-19 perf: availability is checked on the same temporary chip that
+            // TryDescribe reads (requireAvailable), instead of spawning the chip twice.
             foreach (string key in PrinterChipConfigRules.VisibleRows(
-                         null, memory, IsDefinitionAvailable))
+                         null, memory, null))
             {
-                if (TryDescribe(key, locale, out PrinterChipRowInfo info))
+                if (TryDescribe(key, locale, out PrinterChipRowInfo info, includeTypes: true, requireAvailable: true))
                     rows.Add(info);
             }
+            _rowCache = new List<PrinterChipRowInfo>(rows);
+            _rowCacheLocale = locale;
+            _rowCacheMemory = signature;
+            _rowCacheValid = true;
+            DebugLog.Log(() => "[printer-chip] row-cache rebuild rows=" + rows.Count);
             DebugLog.Log(() =>
                 "[printer-chip] config-rows scanned=" + memory.Count +
                 " visible=" + rows.Count +
@@ -367,7 +416,7 @@ namespace NextOpeningVisitors
             int wrapWidth = ControlTextWidth(attachment);
             string? key = GetSelectedKey(printer);
             if (PrinterChipConfigRules.IsChipKey(key) &&
-                TryDescribe(key!, locale, out PrinterChipRowInfo info))
+                TryDescribe(key!, locale, out PrinterChipRowInfo info, includeTypes: false))
             {
                 SetControlText(attachment.SelectedNameText, info.Title, wrapWidth, hideWhenEmpty: false);
                 SetControlDetail(attachment.MaterialsText, info.MaterialsLine, wrapWidth);
@@ -1028,7 +1077,7 @@ namespace NextOpeningVisitors
             string locale = PrinterChipConfigLocalization.CurrentLocale();
             int wrapWidth = ControlTextWidth(attachment);
             string? key = GetSelectedKeyForLine(printer, extra.LineIndex);
-            if (PrinterChipConfigRules.IsChipKey(key) && TryDescribe(key!, locale, out PrinterChipRowInfo info))
+            if (PrinterChipConfigRules.IsChipKey(key) && TryDescribe(key!, locale, out PrinterChipRowInfo info, includeTypes: false))
             {
                 SetControlText(extra.Name, info.Title, wrapWidth, hideWhenEmpty: false);
                 SetControlDetail(extra.Materials, info.MaterialsLine, wrapWidth);
@@ -1389,7 +1438,12 @@ namespace NextOpeningVisitors
             return available;
         }
 
-        private static bool TryDescribe(string key, string locale, out PrinterChipRowInfo info)
+        private static bool TryDescribe(
+            string key,
+            string locale,
+            out PrinterChipRowInfo info,
+            bool includeTypes = true,
+            bool requireAvailable = false)
         {
             info = default;
             GameItem? item = CreateBlueprint(key);
@@ -1397,6 +1451,14 @@ namespace NextOpeningVisitors
                 return false;
             try
             {
+                if (requireAvailable)
+                {
+                    // Same check as IsDefinitionAvailable, on this single temporary chip.
+                    bool available = IsChip(item) || item.IsTag(PrinterChipConfigRules.ChipTag);
+                    if (!available)
+                        return false;
+                }
+
                 string targetId = item.IsTag("PROGRESS_ITEM_TARGET_ITEM_ID_TAG")
                     ? item.GetTagReadonly("PROGRESS_ITEM_TARGET_ITEM_ID_TAG").GetString()
                     : "";
@@ -1425,7 +1487,8 @@ namespace NextOpeningVisitors
                     title,
                     PrinterChipConfigLocalization.OutputCount(locale, Math.Max(1, count)),
                     materials,
-                    modules);
+                    modules,
+                    includeTypes ? ReadOutputTypes(key, targetId) : NoTypes);
                 return true;
             }
             finally
@@ -1433,6 +1496,73 @@ namespace NextOpeningVisitors
                 item.EnableTag(PrinterChipConfigRules.ProxyTag);
                 item.Destroy();
             }
+        }
+
+        // 2026-12-19 tabs: the output item's tooltip types (GameItem.GetGameItemType).
+        // A temporary output instance is created and destroyed like the blueprint above.
+        private static readonly string[] NoTypes = new string[0];
+
+        private static string[] ReadOutputTypes(string key, string targetId)
+        {
+            if (string.IsNullOrEmpty(targetId))
+            {
+                DebugLog.Log(() => "[printer-chip] tab-types key=" + key + " target=<none> types=[]");
+                return NoTypes;
+            }
+            GameItem? output = null;
+            try
+            {
+                output = DirectoryMaster.Item(targetId);
+                if (output == null)
+                {
+                    DebugLog.Log(() => "[printer-chip] tab-types key=" + key + " target=" + targetId + " missing");
+                    return NoTypes;
+                }
+                List<string>? types = output.GetGameItemType();
+                string[] result = types == null ? NoTypes : types.ToArray();
+                DebugLog.Log(() => "[printer-chip] tab-types key=" + key + " target=" + targetId +
+                    " types=[" + string.Join(",", result) + "]");
+                return result;
+            }
+            catch (Exception exception)
+            {
+                DebugLog.Log(() => "[printer-chip] tab-types key=" + key + " target=" + targetId +
+                    " error=" + exception.GetType().Name + ": " + exception.Message);
+                return NoTypes;
+            }
+            finally
+            {
+                if (output != null)
+                {
+                    try
+                    {
+                        output.EnableTag(PrinterChipConfigRules.ProxyTag);
+                        output.Destroy();
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+        }
+
+        internal static string TabLabel(string tabId, string locale)
+        {
+            if (string.Equals(tabId, PrinterChipConfigTabRules.AllTabId, StringComparison.Ordinal))
+                return PrinterChipConfigLocalization.TabAll(locale);
+            if (string.Equals(tabId, PrinterChipConfigTabRules.OtherTabId, StringComparison.Ordinal))
+                return PrinterChipConfigLocalization.TabOther(locale);
+            try
+            {
+                string name = TypeHelper.GetTypeDisplayName(tabId);
+                if (!string.IsNullOrWhiteSpace(name) &&
+                    name.IndexOf("No translation", StringComparison.OrdinalIgnoreCase) < 0)
+                    return name;
+            }
+            catch
+            {
+            }
+            return tabId;
         }
 
         private static string? FormatMaterials(GameItem item, string locale)

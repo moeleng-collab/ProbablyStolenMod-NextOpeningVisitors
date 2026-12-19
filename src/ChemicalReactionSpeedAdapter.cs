@@ -71,6 +71,8 @@ namespace NextOpeningVisitors
 
         internal static void AfterVanillaTick(GameItem? container)
         {
+            // t414u: advanced chemist now completes reactions only for the solution
+            // scanned with the chem scanner, so the 10x speed keeps working on ticks.
             bool enabled = IsFeatureEnabled();
             if (!enabled) return;
 
@@ -113,7 +115,7 @@ namespace NextOpeningVisitors
             UpdateTrack(container!, ChemicalReactionSpeedRules.Signature(hits));
         }
 
-        private static int RunStep(ChemReaction reaction, GameItem container)
+        internal static int RunStep(ChemReaction reaction, GameItem container)
         {
             switch (reaction)
             {

@@ -138,3 +138,49 @@ Player.log：scan-state 曾为 freeSelect=True，但无 mode upgrade 日志，�
 | Fallback | 文字高度取 max(原首选高度, 换行首选高度) |
 | 日志 | [printer-chip] card-wrap …、[printer-chip] machinery-wrap …，走 DebugLog |
 | 未改 | 列表来源仍只为扫描内存；弹药 v2 默认关；版本 1.8.4 |
+
+
+## 按产出物类型分 tab（2026-12-19）
+
+| 项 | 内容 |
+| --- | --- |
+| 规则 | 新文件 `src/printer/PrinterChipConfigTabRules.cs`（纯规则，无 Unity 依赖，加入 `run_tests.py`）：`DecorativeTypes` 修饰性标签集合；`RetainedTypes(types)` 去空、去重、去掉修饰标签；`BuildTabs(rows)` 生成 tab 列表：「全部」在最前，类型按首次出现顺序，有无类型行时末尾加「其他」；`RowMatches(tabId, retainedTypes)`；`ResolveSelected(selected, tabs)` 选中 tab 不存在时回到「全部」 |
+| tab 标识 | 「全部」= `__all__`，「其他」= `__other__`，类型 tab = 类型常量本身 |
+| 行数据 | `PrinterChipRowInfo` 新增 `OutputTypes`（产出物的原始类型列表）；`TryDescribe` 读芯片 `PROGRESS_ITEM_TARGET_ITEM_ID_TAG`，用 `DirectoryMaster.Item(targetId)` 临时生成产出物，复制 `GetGameItemType()`，随后 `Destroy()`；失败时为空数组并写调试日志 |
+| 显示名 | `PrinterChipConfigAdapter.TabLabel(tabId, locale)`：「全部」「其他」取 `PrinterChipConfigLocalization.TabAll/TabOther`，类型取 `TypeHelper.GetTypeDisplayName`，异常或空时退回类型常量 |
+| 文字 | `PrinterChipConfigLocalization` 新增 `printer.config.tab.all`、`printer.config.tab.other`，11 种语言 |
+| 选中状态 | `PrinterChipConfigUI._selectedTab`，打开界面（`Open`）时重置为「全部」；`RefreshIfOpen` 重建面板时保留，若已不存在由 `ResolveSelected` 回到「全部」 |
+| 官方路径 | `TryOpenOfficialPanel` 保存克隆的 `LayoutGroup` 与卡片预制体；`FillOfficialRows` 取全部行 → 生成 tab → 只创建属于当前 tab 的卡片 → `LayoutOfficialTabBar`。tab 栏 `NOI_PrinterChipTabBar` 挂在克隆面板下、位于 `Scroll` 之上，不随列表滚动 |
+| 官方布局 | 预制体：面板 720×759.8；`Scroll` 锚点居中、位置 (0,−21.3)、大小 666.6×675.7，顶边距面板顶约 63.4；`HeaderTMP` 底边距面板顶约 29.8；`LayoutGroup` 顶部 padding 0、间距 2。tab 栏锚定面板顶部、左右拉伸，顶边 = 标题栏底边 + 4；tab 栏做好布局后测量高度 H，滚动区顶边下移到 tab 栏底边 + 6：缩短量 = 新顶边 − 原顶边，`Scroll` 高度减少该量、anchoredPosition.y 再减一半（保持底边不动）。原顶边按面板记录，重复布局结果不变 |
+| tab 按钮 | 克隆卡片预制体的 `Select` 按钮（120×40，SpriteSwap），去掉持久化回调，点击切换 tab；文字按首选宽度 + 28 定宽，最小 64；当前 tab 文字加 `<u>` 下划线并设 `interactable=false`。不用 Button 的颜色过渡表示选中，因为 SpriteSwap 模式下颜色过渡不生效 |
+| 换行 | 手动按行摆放：从左到右，放不下换行；单个 tab 宽于整行时占满一行并允许文字换行。所有行都显示，tab 栏高度随行数增加，列表相应继续下移。实现中不使用 RectMask2D、Canvas 等会引入 UnityEngine.UIModule 引用的类型，否则扫描会以 unlisted-reference 拒绝 |
+| 关闭按钮 | `WireChromeButtons` 在建 tab 之前执行，tab 按钮不会被绑成关闭 |
+| 备用路径 | 机械风窗口：内容栈顶部加竖向分组，每行一个横向 `MachineryStack` 放 `MachineryButton`，按估算宽度换行；自定义窗口：列表滚动区之前逐个 `AddButton`，依赖其布局自动换行 |
+| 日志 | `[printer-chip] tabs rows=… selected=… tabs=[id:标签=数量, …] path=official/machinery/fallback`、`[printer-chip] tab-bar …`（行数、高度、滚动区缩短量）、`[printer-chip] tab-types key=… target=… types=…`（读不到时），均走 `DebugLog` |
+| 开关 | 沿用 `ModFeature.PrinterChipConfig`，不新增开关 |
+| 未改 | 列表来源、排序、选择逻辑、存档；版本 1.8.9 |
+
+
+## 性能优化：打开界面与切换 tab 卡顿（2026-12-19）
+
+| 项 | 内容 |
+| --- | --- |
+| 原因 | 点击 tab 经 `HandleTabClick` → `RefreshIfOpen` 关闭并重新打开整个面板；每次重建对每个配方生成约 3 个临时物品（`IsDefinitionAvailable` 生成芯片、`TryDescribe` 再生成芯片、`ReadOutputTypes` 生成产出物）；状态文字也读取产出物类型 |
+| 单次生成 | `TryDescribe(key, locale, includeTypes, out info, requireAvailable)`：只调用一次 `CreateBlueprint`；`requireAvailable` 为真时在该实例上执行与原 `IsDefinitionAvailable` 相同的判断 `IsChip(item) || item.IsTag(ChipTag)`，不通过则返回 false；`includeTypes` 为假时不调用 `ReadOutputTypes`。`VisibleRowInfo` 不再把 `IsDefinitionAvailable` 传给 `VisibleRows`，改为由 `TryDescribe` 判断。`IsDefinitionAvailable` 保留给 `TrySelect` |
+| 状态文字 | `RefreshPrinterStatus`、`CopyStatusToExtra` 调用 `TryDescribe(key, locale, includeTypes: false, ...)` |
+| 缓存 | `PrinterChipConfigAdapter`：`_rowCache`、`_rowCacheLocale`、`_rowCacheMemory`（扫描记忆键按顺序用 \u001f 连接）、`_rowCacheValid`。`VisibleRowInfo` 在缓存有效、语言相同、扫描记忆相同、且没有收到失效通知时返回缓存副本；否则重算。`InvalidateRowCache(reason)` 由 `Open`（非保留 tab 的重新打开）、`ResetSession`、`SetEnabled(false)`、`NotifyProgrammableMemoryMaybeChanged` 调用。`CloseWindow` 结束时清缓存。日志 `[printer-chip] row-cache hit/rebuild ...`、`row-cache invalidated reason=...` |
+| 官方路径切换 | `HandleTabClick` → `TrySwitchTabInPlace`。记录 `_openTabContext`；tab 栏保留不动，只更新已有 tab 按钮的下划线与 `interactable`，tab 栏位置和滚动区缩短量不变；把 `LayoutGroup` 中属于本面板的旧卡片先 `SetActive(false)` 再移出父节点并 `Destroy`（避免延迟销毁的旧卡片参与本帧布局），再 `FillOfficialRowCards` 创建新 tab 的卡片，`LayoutOfficialRows`、`ResetOfficialScroll`。保留 `_officialRowPrefab`，不重新克隆面板 |
+| 机械风路径切换 | 保存 `_machineryList`（内容栈）和 `_machineryTabButtons`（tab id → 按钮与标签）。切换时 `Detach` 列表中 tab 分组之后的行并销毁其对象，再用缓存行创建新 tab 的行并 `Add`；更新 tab 按钮 `SetText`；`_machineryWindow.Validate()` |
+| 自定义路径切换 | 打开时为「全部」行创建所有卡片，记录每行的元素（`row{i}.*`）及所属行；切换时按 `RowMatches` 对每行元素 `SetVisible`，更新 tab 按钮文字与可点击状态，`RebuildLayout` |
+| 失败回退 | 局部切换抛异常或当前路径引用已失效时，调用原来的 `RefreshIfOpen` 整窗重建，并写警告日志 |
+| 日志 | 切换 tab 写一条 `[printer-chip] tab-switch tab=... path=... visible=... mode=in-place/rebuild ms=...`；`tab-types` 只在缓存重算时写；卡片布局 `card-wrap` 日志保留 |
+| 未改 | 分类规则、列表来源与排序、选择逻辑、存档、开关；版本 1.8.9 |
+
+### 实现记录（2026-12-19 19:23）
+
+- 已按上表实现。与计划的一处差异：官方路径切换 tab 时不重建 tab 按钮，tab 栏保留不动，只更新已有按钮的下划线和可点击状态。
+- 关闭面板时 `CloseWindow` 会清缓存，因此 `RefreshIfOpen`（收回芯片等外部刷新）引起的重建会重新计算行，结果仍是最新内容。
+- 切换 tab 时若语言、扫描记忆或缓存状态与打开时记录的不一致，或局部替换失败，退回原来的整窗重建。
+- `python build.py --no-install` 编译通过；`python run_tests.py` PASS 6124；`python run_scan.py` Refused False，Findings 0。
+- 游戏未运行，`python build.py` 已安装。build 与安装 DLL SHA-256 均为 `FCC72BD6C294B24F32FD3911F128AE643A1942BF2F8C2F45C5C689AB9A949106`。
+- 备份：`backup-before-chip-tab-perf-20261219-192044`。版本仍为 1.8.9，未打包、提交、推送。游戏内表现待验证。

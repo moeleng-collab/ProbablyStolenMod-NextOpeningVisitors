@@ -49,6 +49,7 @@ internal static class RulesTests
         JacksonWednesdayExpansionRulesTests.Run(Assert);
         SeedGeneEditorRulesTests.Run(Assert);
         CompactorFullPackAutoMoveRulesTests.Run(Assert);
+        AdvancedChemistRulesTests.Run(Assert);
         ChemistryGuideTextRulesTests.Run(Assert);
         ChemistryGuideLayoutRulesTests.Run(Assert);
         DebugLogRulesTests.Run(Assert);
@@ -946,7 +947,7 @@ internal static class RulesTests
 
     private static void TestFeatureSettingsState()
     {
-        Assert(FeatureCatalog.All.Length == 32, "Every optional mod feature and the debug logging toggle has an independent setting");
+        Assert(FeatureCatalog.All.Length == 33, "Every optional mod feature and the debug logging toggle has an independent setting");
         Assert((int)ModFeature.AmmoManufacturing == 15 && AmmoManufacturingRules.FeatureId == 15,
             "Ammo manufacturing uses the unused feature id 15");
         Assert(Array.IndexOf(FeatureCatalog.All, ModFeature.AmmoManufacturing) >= 0,
@@ -1145,8 +1146,8 @@ internal static class RulesTests
         foreach (ModFeature feature in FeatureCatalog.All) allDisabled &= !state.IsEnabled(feature);
         Assert(allDisabled && !state.IsEnabled(ModFeature.AmmoManufacturing),
             "Disable-all updates every feature, including ammo manufacturing");
-        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31,32,33,34",
-            "Disable-all serializes every toggleable feature id, including 16 through 29, 31 through 34 (30 unused)");
+        Assert(state.Serialize() == "1|0,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31,32,33,34,35",
+            "Disable-all serializes every toggleable feature id, including 16 through 29, 31 through 35 (30 unused)");
         Assert(FeatureSettingsState.TryDeserialize(state.Serialize(), out restored), "Disable-all serializes");
         bool restoredDisabled = true;
         foreach (ModFeature feature in FeatureCatalog.All) restoredDisabled &= !restored.IsEnabled(feature);

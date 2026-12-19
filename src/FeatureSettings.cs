@@ -51,7 +51,8 @@ namespace NextOpeningVisitors
                 ModFeature.NutrifruitNudkaBrewing,
                 ModFeature.ChemicalReactionSpeed,
                 ModFeature.SeedGeneEditor,
-                ModFeature.CompactorFullPackAutoMove
+                ModFeature.CompactorFullPackAutoMove,
+                ModFeature.AdvancedChemist
             }),
             ("ui.groupTrade", new[]
             {
@@ -302,6 +303,9 @@ namespace NextOpeningVisitors
                     break;
                 case ModFeature.ChemicalReactionSpeed:
                     ChemicalReactionSpeedAdapter.Apply(IsEnabled(feature));
+                    break;
+                case ModFeature.AdvancedChemist:
+                    AdvancedChemistAdapter.Apply(IsEnabled(feature));
                     break;
                 case ModFeature.JacksonWednesdayExpansion:
                     JacksonWednesdayExpansionAdapter.Apply(IsEnabled(feature));

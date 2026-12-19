@@ -16,6 +16,8 @@ namespace NextOpeningVisitors
         private const string MaterialsKey = "printer.config.materials";
         private const string ModulesKey = "printer.config.modules";
         private const string PanelKey = "printer.config.panel";
+        private const string TabAllKey = "printer.config.tab.all";
+        private const string TabOtherKey = "printer.config.tab.other";
 
         private static readonly Dictionary<string, string> English = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -30,6 +32,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Required items: {0}",
             [ModulesKey] = "Required module: {0}",
             [PanelKey] = "Config",
+            [TabAllKey] = "All",
+            [TabOtherKey] = "Other",
         };
 
         private static readonly Dictionary<string, string> Chinese = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -45,6 +49,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "所需物品：{0}",
             [ModulesKey] = "需要模组：{0}",
             [PanelKey] = "配置",
+            [TabAllKey] = "全部",
+            [TabOtherKey] = "其他",
         };
 
         private static readonly Dictionary<string, string> Japanese = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -60,6 +66,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "必要アイテム：{0}",
             [ModulesKey] = "必要モジュール：{0}",
             [PanelKey] = "設定",
+            [TabAllKey] = "すべて",
+            [TabOtherKey] = "その他",
         };
 
         private static readonly Dictionary<string, string> German = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -75,6 +83,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Benötigte Gegenstände: {0}",
             [ModulesKey] = "Benötigtes Modul: {0}",
             [PanelKey] = "Konfiguration",
+            [TabAllKey] = "Alle",
+            [TabOtherKey] = "Sonstige",
         };
 
         private static readonly Dictionary<string, string> Russian = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -90,6 +100,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Нужные предметы: {0}",
             [ModulesKey] = "Нужный модуль: {0}",
             [PanelKey] = "Настройка",
+            [TabAllKey] = "Все",
+            [TabOtherKey] = "Прочее",
         };
 
         private static readonly Dictionary<string, string> French = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -105,6 +117,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Objets requis : {0}",
             [ModulesKey] = "Module requis : {0}",
             [PanelKey] = "Config",
+            [TabAllKey] = "Tout",
+            [TabOtherKey] = "Autres",
         };
 
         private static readonly Dictionary<string, string> Spanish = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -120,6 +134,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Objetos necesarios: {0}",
             [ModulesKey] = "Módulo necesario: {0}",
             [PanelKey] = "Config",
+            [TabAllKey] = "Todo",
+            [TabOtherKey] = "Otros",
         };
 
         private static readonly Dictionary<string, string> Polish = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -135,6 +151,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Wymagane przedmioty: {0}",
             [ModulesKey] = "Wymagany moduł: {0}",
             [PanelKey] = "Konfiguracja",
+            [TabAllKey] = "Wszystkie",
+            [TabOtherKey] = "Inne",
         };
 
         private static readonly Dictionary<string, string> BrazilianPortuguese = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -150,6 +168,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Itens necessários: {0}",
             [ModulesKey] = "Módulo necessário: {0}",
             [PanelKey] = "Config",
+            [TabAllKey] = "Tudo",
+            [TabOtherKey] = "Outros",
         };
 
         private static readonly Dictionary<string, string> Korean = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -165,6 +185,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "필요 아이템: {0}",
             [ModulesKey] = "필요 모듈: {0}",
             [PanelKey] = "구성",
+            [TabAllKey] = "전체",
+            [TabOtherKey] = "기타",
         };
 
         private static readonly Dictionary<string, string> Italian = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -180,6 +202,8 @@ namespace NextOpeningVisitors
             [MaterialsKey] = "Oggetti richiesti: {0}",
             [ModulesKey] = "Modulo richiesto: {0}",
             [PanelKey] = "Config",
+            [TabAllKey] = "Tutto",
+            [TabOtherKey] = "Altro",
         };
 
         private static readonly Dictionary<string, Dictionary<string, string>> Tables =
@@ -229,5 +253,7 @@ namespace NextOpeningVisitors
         internal static string Materials(string? locale, string list) => Get(MaterialsKey, locale, list);
         internal static string Modules(string? locale, string list) => Get(ModulesKey, locale, list);
         internal static string PanelLabel(string? locale) => Get(PanelKey, locale);
+        internal static string TabAll(string? locale) => Get(TabAllKey, locale);
+        internal static string TabOther(string? locale) => Get(TabOtherKey, locale);
     }
 }

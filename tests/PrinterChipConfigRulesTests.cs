@@ -314,5 +314,70 @@ internal static class PrinterChipConfigRulesTests
         assert((int)ModFeature.PrinterChipConfig == 20 &&
             Array.IndexOf(FeatureCatalog.All, ModFeature.PrinterChipConfig) >= 0,
             "Printer chip config is toggle 20 and appears in the official catalog");
-    }
+    
+        // 2026-12-19 type tabs
+        {
+            var decorative = new[] { "CONTRABAND", "LUXURY_ITEM", "MAKESHIFT", "LOWTECH", "MIDLINE", "HIGHEND", "RARE",
+                "RESTRICTED_1", "RESTRICTED_2", "RESTRICTED_3", "MODDABLE", "NOT_FOR_RESALE" };
+            bool allDecorative = true;
+            foreach (string d in decorative)
+                allDecorative &= PrinterChipConfigTabRules.IsDecorative(d);
+            assert(allDecorative && !PrinterChipConfigTabRules.IsDecorative("WEAPON") &&
+                !PrinterChipConfigTabRules.IsDecorative("ADULT_DILDO"),
+                "Modifier tooltip labels are decorative and real types are not");
+
+            List<string> conqueror = PrinterChipConfigTabRules.RetainedTypes(
+                new[] { "ADULT_PRODUCT", "WEAPON", "MELEE_WEAPON", "LUXURY_ITEM" });
+            assert(conqueror.Count == 3 && conqueror[0] == "ADULT_PRODUCT" && conqueror[1] == "WEAPON" &&
+                conqueror[2] == "MELEE_WEAPON",
+                "Conqueror keeps adult product, weapon and melee weapon, drops luxury");
+            List<string> dup = PrinterChipConfigTabRules.RetainedTypes(new[] { "WEAPON", "", "WEAPON", "CONTRABAND" });
+            assert(dup.Count == 1 && dup[0] == "WEAPON", "Duplicate and empty types are collapsed");
+            assert(PrinterChipConfigTabRules.RetainedTypes(new[] { "CONTRABAND" }).Count == 0 &&
+                PrinterChipConfigTabRules.RetainedTypes(null).Count == 0,
+                "A row with only modifier labels is treated as untyped");
+
+            var tabRows = new List<IReadOnlyList<string>>
+            {
+                new[] { "ACCESS_CARD" },
+                new[] { "ADULT_PRODUCT", "WEAPON", "MELEE_WEAPON", "LUXURY_ITEM" },
+                new[] { "ADULT_PRODUCT" },
+                new[] { "ENERGY_CELL", "CONTRABAND" },
+                new[] { "CONTRABAND" },
+                new string[0],
+            };
+            List<PrinterChipTab> tabs = PrinterChipConfigTabRules.BuildTabs(tabRows);
+            string ids = string.Join(",", tabs.ConvertAll(x => x.Id + "=" + x.Count));
+            assert(ids == "__all__=6,ACCESS_CARD=1,ADULT_PRODUCT=2,WEAPON=1,MELEE_WEAPON=1,ENERGY_CELL=1,__other__=2",
+                "Tabs are All, types in first-appearance order, Other last; got " + ids);
+
+            int weapon = 0, adult = 0, other = 0, all = 0, luxury = 0;
+            foreach (IReadOnlyList<string> row in tabRows)
+            {
+                if (PrinterChipConfigTabRules.RowMatches("__all__", row)) all++;
+                if (PrinterChipConfigTabRules.RowMatches("WEAPON", row)) weapon++;
+                if (PrinterChipConfigTabRules.RowMatches("ADULT_PRODUCT", row)) adult++;
+                if (PrinterChipConfigTabRules.RowMatches("__other__", row)) other++;
+                if (PrinterChipConfigTabRules.RowMatches("LUXURY_ITEM", row)) luxury++;
+            }
+            assert(all == 6 && weapon == 1 && adult == 2 && other == 2 && luxury == 0,
+                "Multi-type rows appear in each retained type tab and decorative tabs match nothing");
+
+            List<PrinterChipTab> typed = PrinterChipConfigTabRules.BuildTabs(
+                new List<IReadOnlyList<string>> { new[] { "GUN_MOD" } });
+            assert(typed.Count == 2 && typed[0].Id == "__all__" && typed[1].Id == "GUN_MOD",
+                "Other is omitted when every row has a retained type");
+            assert(PrinterChipConfigTabRules.BuildTabs(new List<IReadOnlyList<string>>()).Count == 1,
+                "An empty list has only the All tab");
+            assert(PrinterChipConfigTabRules.ResolveSelected("WEAPON", tabs) == "WEAPON" &&
+                PrinterChipConfigTabRules.ResolveSelected("GUN_MOD", tabs) == "__all__" &&
+                PrinterChipConfigTabRules.ResolveSelected(null, tabs) == "__all__",
+                "A selected tab that disappeared falls back to All");
+            assert(PrinterChipConfigLocalization.TabAll("zh") == "全部" &&
+                PrinterChipConfigLocalization.TabOther("zh") == "其他" &&
+                PrinterChipConfigLocalization.TabAll("en") == "All" &&
+                PrinterChipConfigLocalization.TabOther("en") == "Other",
+                "All and Other tab labels are localized");
+        }
+}
 }
